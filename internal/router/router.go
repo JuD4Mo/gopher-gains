@@ -87,6 +87,7 @@ func sessionRoutes(ctrl *workoutsession.Controller) chi.Router {
 	r.Get("/getAll", ctrl.GetAll)
 	r.Get("/getById/{id}", ctrl.GetById)
 	r.Patch("/update/{id}", ctrl.Update)
+	r.Delete("/delete/{id}", ctrl.Delete)
 	return r
 }
 
@@ -97,6 +98,7 @@ func exerciseSetRoutes(ctrl *exerciseset.Controller) chi.Router {
 	r.Get("/getById/{id}", ctrl.GetById)
 	r.Get("/progress", ctrl.GetProgressSet)
 	r.Patch("/update/{id}", ctrl.Update)
+	r.Delete("/delete/{id}", ctrl.Delete)
 	return r
 }
 

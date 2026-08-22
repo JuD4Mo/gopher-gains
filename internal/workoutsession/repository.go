@@ -169,7 +169,7 @@ func (r *repo) Delete(ctx context.Context, id int) error {
 	}
 
 	if tag.RowsAffected() == 0 {
-		return err
+		return ErrNotFound
 	}
 
 	return nil
