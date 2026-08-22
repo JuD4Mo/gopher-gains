@@ -37,16 +37,17 @@ func NewController(service Service, server *server.Server) *Controller {
 
 func (c *Controller) Create(w http.ResponseWriter, r *http.Request) {
 	var exerciseDto CreateExerciseDto
+	logger := zerolog.Ctx(r.Context())
 
 	err := validation.BindAndValidate(r, &exerciseDto)
 	if err != nil {
+		logger.Error().Err(err).Msg("validation failed")
 		writeError(w, err)
 		return
 	}
 
 	exercise, err := c.service.CreateExercise(r.Context(), &exerciseDto)
 	if err != nil {
-		logger := zerolog.Ctx(r.Context())
 		logger.Error().Err(err).Msg("failed to create exercise")
 		writeError(w, err)
 		return

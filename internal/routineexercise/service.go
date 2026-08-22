@@ -1,6 +1,9 @@
 package routineexercise
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 type service struct {
 	repo Repository
@@ -13,6 +16,17 @@ func NewService(repo Repository) Service {
 }
 
 func (s *service) AddExercise(ctx context.Context, createDto *CreateRoutineExerciseDto) (*RoutineExercise, error) {
+	//check the step number
+	RoutineExercises, err := s.GetRoutineExercises(ctx, createDto.RoutineId)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range RoutineExercises {
+		if e.StepNumber == createDto.StepNumber {
+			return nil, errors.New("There is already an exercise with this step number")
+		}
+	}
+
 	re, err := s.repo.Create(ctx, createDto)
 	if err != nil {
 		return nil, err

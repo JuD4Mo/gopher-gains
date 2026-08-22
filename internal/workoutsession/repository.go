@@ -157,6 +157,24 @@ func (r *repo) Update(ctx context.Context, id int, updateDto *UpdateWorkoutSessi
 	return &updatedSession, nil
 }
 
+func (r *repo) Delete(ctx context.Context, id int) error {
+	stmt := "DELETE FROM workout_session WHERE id=@id"
+	args := pgx.NamedArgs{
+		"id": id,
+	}
+
+	tag, err := r.pool.Exec(ctx, stmt, args)
+	if err != nil {
+		return fmt.Errorf("error deleting session: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
 func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
 	args := pgx.NamedArgs{}
 	conditions := []string{}
