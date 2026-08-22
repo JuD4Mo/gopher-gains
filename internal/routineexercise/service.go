@@ -2,7 +2,8 @@ package routineexercise
 
 import (
 	"context"
-	"errors"
+
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 )
 
 type service struct {
@@ -23,7 +24,17 @@ func (s *service) AddExercise(ctx context.Context, createDto *CreateRoutineExerc
 	}
 	for _, e := range RoutineExercises {
 		if e.StepNumber == createDto.StepNumber {
-			return nil, errors.New("There is already an exercise with this step number")
+			return nil, errs.NewBadRequestError(
+				"There is already an exercise with this step number",
+				true,
+				nil,
+				[]errs.FieldError{
+					{
+						Field: "step_number",
+						Error: "step_number must be unique for each routine",
+					},
+				},
+			)
 		}
 	}
 

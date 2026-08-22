@@ -67,8 +67,15 @@ func (s *service) UpdateSession(ctx context.Context, id int, updateDto *UpdateWo
 }
 
 func (s *service) DeleteSession(ctx context.Context, id int) error {
-
-	return s.repo.Delete(ctx, id)
+	err := s.repo.Delete(ctx, id)
+	if err == ErrNotFound {
+		return errs.NewNotFoundError(
+			fmt.Sprintf("error! session with id: %d not found", id),
+			true,
+			nil,
+		)
+	}
+	return err
 }
 
 func (s *service) Count(ctx context.Context, filters Filters) (int, error) {
