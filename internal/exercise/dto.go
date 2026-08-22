@@ -5,7 +5,7 @@ import "github.com/JuD4Mo/gopher-gains/pkg/validation"
 type (
 	CreateExerciseDto struct {
 		Name              string `json:"name" validate:"required,min=1,max=50"`
-		Description       string `json:"description" validate:"required,min=1,max=50"`
+		Description       string `json:"description" validate:"required,min=1"`
 		ExecutionTip      string `json:"executionTip" validate:"required"`
 		TargetMuscleGroup string `json:"muscleGroup" validate:"required,oneof=chest back legs arms delts abs"`
 	}

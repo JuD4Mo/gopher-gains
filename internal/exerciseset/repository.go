@@ -231,6 +231,24 @@ func (r *repo) GetSetProgress(ctx context.Context, exerciseId int, step int, spe
 	return &progress, nil
 }
 
+func (r *repo) Delete(ctx context.Context, id int) error {
+	stmt := "DELETE FROM exercise_set WHERE id=@id"
+	args := pgx.NamedArgs{
+		"id": id,
+	}
+
+	tag, err := r.pool.Exec(ctx, stmt, args)
+	if err != nil {
+		return fmt.Errorf("error deleting exercise_set: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
 func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
 	args := pgx.NamedArgs{}
 	conditions := []string{}

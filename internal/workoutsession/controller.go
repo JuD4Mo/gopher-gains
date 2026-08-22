@@ -140,6 +140,21 @@ func (c *Controller) Update(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (c *Controller) Delete(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	idInt, _ := strconv.Atoi(id)
+
+	err := c.service.DeleteSession(r.Context(), idInt)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	writeJSON(w, http.StatusNoContent, &Response{
+		Status: http.StatusNoContent,
+	})
+}
+
 func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

@@ -10,6 +10,7 @@ type Repository interface {
 	GetById(ctx context.Context, id int) (*ExerciseSet, error)
 	Update(ctx context.Context, id int, updateDto *UpdateExerciseSetDto) (*ExerciseSet, error)
 	GetSetProgress(ctx context.Context, exerciseId int, step int, specificDate string) (*SetProgressResponseDto, error)
+	Delete(ctx context.Context, id int) error
 	Count(ctx context.Context, filters Filters) (int, error)
 }
 
@@ -19,5 +20,6 @@ type Service interface {
 	GetSetById(ctx context.Context, id int) (*ExerciseSet, error)
 	UpdateSet(ctx context.Context, id int, updateDto *UpdateExerciseSetDto) (*ExerciseSet, error)
 	GetSetProgress(ctx context.Context, exerciseId int, step int, specificDate string) (*SetProgressResponseDto, error)
+	DeleteExerciseSet(ctx context.Context, id int) error
 	Count(ctx context.Context, filters Filters) (int, error)
 }
