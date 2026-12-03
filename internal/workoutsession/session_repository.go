@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -109,7 +110,7 @@ func (r *repo) GetById(ctx context.Context, id int) (*WorkoutSession, error) {
 	session, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[WorkoutSession])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w", ErrNotFound)
+			return nil, fmt.Errorf("%w", errs.ErrNotFound)
 		}
 		return nil, fmt.Errorf("error getting session: %w", err)
 	}
@@ -169,7 +170,7 @@ func (r *repo) Delete(ctx context.Context, id int) error {
 	}
 
 	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+		return errs.ErrNotFound
 	}
 
 	return nil

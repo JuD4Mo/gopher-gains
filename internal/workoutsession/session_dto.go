@@ -8,7 +8,8 @@ import (
 
 type (
 	CreateWorkoutSessionDto struct {
-		UserId       int     `json:"userId" validate:"required"`
+		// Only admins may set it; for anyone else it is the signed in user.
+		UserId       int     `json:"userId"`
 		Observations *string `json:"observations"`
 	}
 

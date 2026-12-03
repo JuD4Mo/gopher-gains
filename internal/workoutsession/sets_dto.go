@@ -1,4 +1,4 @@
-package exerciseset
+package workoutsession
 
 import (
 	"time"

@@ -1,4 +1,4 @@
-package exerciseset
+package workoutsession
 
 import (
 	"context"
@@ -6,21 +6,22 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type repo struct {
+type setsRepo struct {
 	pool *pgxpool.Pool
 }
 
-func NewRepository(pool *pgxpool.Pool) Repository {
-	return &repo{
+func NewSetsRepository(pool *pgxpool.Pool) SetsRepository {
+	return &setsRepo{
 		pool: pool,
 	}
 }
 
-func (r *repo) Create(ctx context.Context, createDto *CreateExerciseSetDto) (*ExerciseSet, error) {
+func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) (*ExerciseSet, error) {
 	stmt := `
 		INSERT INTO exercise_set (
 			wsession_id,
@@ -68,9 +69,14 @@ func (r *repo) Create(ctx context.Context, createDto *CreateExerciseSetDto) (*Ex
 	return &set, nil
 }
 
-func (r *repo) GetAll(ctx context.Context, filters Filters, limit, offset int) ([]ExerciseSet, error) {
+func (r *setsRepo) GetAll(ctx context.Context, filters SetFilters, limit, offset int) ([]ExerciseSet, error) {
 	args := pgx.NamedArgs{}
 	conditions := []string{}
+
+	if filters.UserId != 0 {
+		conditions = append(conditions, "wsession_id IN (SELECT id FROM workout_session WHERE user_id = @userId)")
+		args["userId"] = filters.UserId
+	}
 
 	if filters.WsessionId != 0 {
 		conditions = append(conditions, "wsession_id = @wsessionId")
@@ -114,7 +120,7 @@ func (r *repo) GetAll(ctx context.Context, filters Filters, limit, offset int) (
 	return sets, nil
 }
 
-func (r *repo) GetById(ctx context.Context, id int) (*ExerciseSet, error) {
+func (r *setsRepo) GetById(ctx context.Context, id int) (*ExerciseSet, error) {
 	stmt := `
 		SELECT * FROM exercise_set
 		WHERE id = @id
@@ -128,7 +134,7 @@ func (r *repo) GetById(ctx context.Context, id int) (*ExerciseSet, error) {
 	set, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[ExerciseSet])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w", ErrNotFound)
+			return nil, fmt.Errorf("%w", errs.ErrNotFound)
 		}
 		return nil, fmt.Errorf("error getting exercise set: %w", err)
 	}
@@ -136,7 +142,7 @@ func (r *repo) GetById(ctx context.Context, id int) (*ExerciseSet, error) {
 	return &set, nil
 }
 
-func (r *repo) Update(ctx context.Context, id int, updateDto *UpdateExerciseSetDto) (*ExerciseSet, error) {
+func (r *setsRepo) Update(ctx context.Context, id int, updateDto *UpdateExerciseSetDto) (*ExerciseSet, error) {
 	stmt := `
 		UPDATE exercise_set
 		SET 
@@ -181,7 +187,7 @@ func (r *repo) Update(ctx context.Context, id int, updateDto *UpdateExerciseSetD
 	return &updatedSet, nil
 }
 
-func (r *repo) GetSetProgress(ctx context.Context, exerciseId int, step int, specificDate string) (*SetProgressResponseDto, error) {
+func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId int, step int, specificDate string) (*SetProgressResponseDto, error) {
 	stmt := `
 		WITH exercise_progress AS (
 				SELECT
@@ -194,6 +200,7 @@ func (r *repo) GetSetProgress(ctx context.Context, exerciseId int, step int, spe
 				JOIN exercise_set es ON ws.id = es.wsession_id
 				JOIN exercise e ON es.exercise_id = e.id
 				WHERE e.id = @exerciseId
+					AND ws.user_id = @userId
 					AND es.step_number = @step
 				order by ws.start_time desc
 		)
@@ -215,6 +222,7 @@ func (r *repo) GetSetProgress(ctx context.Context, exerciseId int, step int, spe
 	`
 
 	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
+		"userId":       userId,
 		"exerciseId":   exerciseId,
 		"step":         step,
 		"specificDate": specificDate,
@@ -231,7 +239,7 @@ func (r *repo) GetSetProgress(ctx context.Context, exerciseId int, step int, spe
 	return &progress, nil
 }
 
-func (r *repo) Delete(ctx context.Context, id int) error {
+func (r *setsRepo) Delete(ctx context.Context, id int) error {
 	stmt := "DELETE FROM exercise_set WHERE id=@id"
 	args := pgx.NamedArgs{
 		"id": id,
@@ -243,15 +251,20 @@ func (r *repo) Delete(ctx context.Context, id int) error {
 	}
 
 	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+		return errs.ErrNotFound
 	}
 
 	return nil
 }
 
-func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
+func (r *setsRepo) Count(ctx context.Context, filters SetFilters) (int, error) {
 	args := pgx.NamedArgs{}
 	conditions := []string{}
+
+	if filters.UserId != 0 {
+		conditions = append(conditions, "wsession_id IN (SELECT id FROM workout_session WHERE user_id = @userId)")
+		args["userId"] = filters.UserId
+	}
 
 	if filters.WsessionId != 0 {
 		conditions = append(conditions, "wsession_id = @wsessionId")

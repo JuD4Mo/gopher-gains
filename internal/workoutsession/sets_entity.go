@@ -1,4 +1,4 @@
-package exerciseset
+package workoutsession
 
 import "time"
 
@@ -14,7 +14,8 @@ type (
 		CreatedAt   time.Time `json:"createdAt" db:"created_at"`
 	}
 
-	Filters struct {
+	SetFilters struct {
+		UserId     int
 		WsessionId int
 		ExerciseId int
 		Order      int

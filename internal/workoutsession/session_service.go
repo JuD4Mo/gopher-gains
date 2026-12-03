@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/JuD4Mo/gopher-gains/internal/auth"
 	"github.com/JuD4Mo/gopher-gains/internal/errs"
 )
 
@@ -19,6 +20,8 @@ func NewService(repo Repository) Service {
 }
 
 func (s *service) CreateSession(ctx context.Context, createDto *CreateWorkoutSessionDto) (*WorkoutSession, error) {
+	createDto.UserId = auth.From(ctx).TargetUser(createDto.UserId)
+
 	session, err := s.repo.Create(ctx, createDto)
 	if err != nil {
 		return nil, err
@@ -28,6 +31,8 @@ func (s *service) CreateSession(ctx context.Context, createDto *CreateWorkoutSes
 }
 
 func (s *service) GetAllSessions(ctx context.Context, filters Filters, limit, offset int) ([]WorkoutSession, error) {
+	filters.UserId = auth.From(ctx).ScopeUser(filters.UserId)
+
 	sessions, err := s.repo.GetAll(ctx, filters, limit, offset)
 	if err != nil {
 		return nil, err
@@ -38,8 +43,11 @@ func (s *service) GetAllSessions(ctx context.Context, filters Filters, limit, of
 
 func (s *service) GetSessionById(ctx context.Context, id int) (*WorkoutSession, error) {
 	session, err := s.repo.GetById(ctx, id)
+	if err == nil && !auth.From(ctx).CanAccess(session.UserId) {
+		err = errs.ErrNotFound // do not reveal that it exists
+	}
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if errors.Is(err, errs.ErrNotFound) {
 			return nil, errs.NewNotFoundError(
 				fmt.Sprintf("error! session with id: %d not found", id),
 				true,
@@ -67,8 +75,12 @@ func (s *service) UpdateSession(ctx context.Context, id int, updateDto *UpdateWo
 }
 
 func (s *service) DeleteSession(ctx context.Context, id int) error {
+	if _, err := s.GetSessionById(ctx, id); err != nil {
+		return err
+	}
+
 	err := s.repo.Delete(ctx, id)
-	if err == ErrNotFound {
+	if err == errs.ErrNotFound {
 		return errs.NewNotFoundError(
 			fmt.Sprintf("error! session with id: %d not found", id),
 			true,
@@ -79,6 +91,8 @@ func (s *service) DeleteSession(ctx context.Context, id int) error {
 }
 
 func (s *service) Count(ctx context.Context, filters Filters) (int, error) {
+	filters.UserId = auth.From(ctx).ScopeUser(filters.UserId)
+
 	numSessions, err := s.repo.Count(ctx, filters)
 	if err != nil {
 		return 0, err
