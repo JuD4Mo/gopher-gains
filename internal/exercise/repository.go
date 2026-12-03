@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -117,7 +118,7 @@ func (r *repo) GetById(ctx context.Context, id int) (*Exercise, error) {
 	exercise, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[Exercise])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w", ErrNotFound)
+			return nil, fmt.Errorf("%w", errs.ErrNotFound)
 		}
 		return nil, fmt.Errorf("error getting exercise: %w", err)
 	}
@@ -170,7 +171,7 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 	return &updatedExercise, nil
 }
 
-func (r *repo) GetExercise1RM(ctx context.Context, exerciseId int) (float64, error) {
+func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int) (float64, error) {
 	stmt := `
 			SELECT ((max_epley + max_brzycki) / 2.0) as onerm FROM 
 		(SELECT
@@ -179,24 +180,32 @@ func (r *repo) GetExercise1RM(ctx context.Context, exerciseId int) (float64, err
 		FROM exercise_set es
 		JOIN workout_session ws ON ws.id = es.wsession_id
 		WHERE es.exercise_id = @exerciseId
+			AND ws.user_id = @userId
 			AND ws.start_time::date = (
 					SELECT ws.start_time::date
 					FROM workout_session ws
 					JOIN exercise_set es ON ws.id = es.wsession_id
 					WHERE es.exercise_id = @exerciseId
+						AND ws.user_id = @userId
 					ORDER BY ws.start_time DESC
 					LIMIT 1
 		))
 	`
-	var oneRM float64
+	// MAX returns NULL when the exercise has no sets for this user.
+	var oneRM *float64
 	err := r.pool.QueryRow(ctx, stmt, pgx.NamedArgs{
+		"userId":     userId,
 		"exerciseId": exerciseId,
 	}).Scan(&oneRM)
 	if err != nil {
 		return 0, fmt.Errorf("error executing 1RM: %w", err)
 	}
 
-	return math.Round((oneRM * 100)) / 100, nil
+	if oneRM == nil {
+		return 0, errs.ErrNotFound
+	}
+
+	return math.Round((*oneRM * 100)) / 100, nil
 }
 
 func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {

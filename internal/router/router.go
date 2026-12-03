@@ -3,14 +3,12 @@ package router
 import (
 	"net/http"
 
+	"github.com/JuD4Mo/gopher-gains/internal/auth"
 	"github.com/JuD4Mo/gopher-gains/internal/exercise"
-	"github.com/JuD4Mo/gopher-gains/internal/exerciseset"
 	"github.com/JuD4Mo/gopher-gains/internal/middleware"
 	"github.com/JuD4Mo/gopher-gains/internal/routine"
-	"github.com/JuD4Mo/gopher-gains/internal/routineexercise"
 	"github.com/JuD4Mo/gopher-gains/internal/server"
 	"github.com/JuD4Mo/gopher-gains/internal/user"
-	"github.com/JuD4Mo/gopher-gains/internal/userroutine"
 	"github.com/JuD4Mo/gopher-gains/internal/workoutsession"
 
 	"github.com/go-chi/chi/v5"
@@ -21,12 +19,12 @@ type Controllers struct {
 	RoutineController         *routine.Controller
 	UserController            *user.Controller
 	SessionController         *workoutsession.Controller
-	ExerciseSetController     *exerciseset.Controller
-	UserRoutineController     *userroutine.Controller
-	RoutineExerciseController *routineexercise.Controller
+	ExerciseSetController     *workoutsession.SetsController
+	UserRoutineController     *routine.AssignmentsController
+	RoutineExerciseController *routine.ExercisesController
 }
 
-func NewRouter(s *server.Server, controllers Controllers) *chi.Mux {
+func NewRouter(s *server.Server, controllers Controllers, authMw *auth.Middleware) *chi.Mux {
 	r := chi.NewRouter()
 
 	globalMw := middleware.NewGlobalMiddlewares(s)
@@ -41,6 +39,8 @@ func NewRouter(s *server.Server, controllers Controllers) *chi.Mux {
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(authMw.Authenticate)
+
 		r.Mount("/exercise", exerciseRoutes(controllers.ExerciseController))
 		r.Mount("/routine", routineRoutes(controllers.RoutineController))
 		r.Mount("/users", userRoutes(controllers.UserController))
@@ -55,11 +55,11 @@ func NewRouter(s *server.Server, controllers Controllers) *chi.Mux {
 
 func exerciseRoutes(ctrl *exercise.Controller) chi.Router {
 	r := chi.NewRouter()
-	r.Post("/create", ctrl.Create)
+	r.With(auth.RequireAdmin).Post("/create", ctrl.Create)
 	r.Get("/getAll", ctrl.GetAll)
 	r.Get("/getById/{id}", ctrl.GetById)
 	r.Get("/onerm/{exerciseId}", ctrl.GetExercise1RM)
-	r.Patch("/update/{id}", ctrl.Update)
+	r.With(auth.RequireAdmin).Patch("/update/{id}", ctrl.Update)
 	return r
 }
 
@@ -74,10 +74,15 @@ func routineRoutes(ctrl *routine.Controller) chi.Router {
 
 func userRoutes(ctrl *user.Controller) chi.Router {
 	r := chi.NewRouter()
-	r.Post("/create", ctrl.Create)
-	r.Get("/getAll", ctrl.GetAll)
-	r.Get("/getById/{id}", ctrl.GetById)
-	r.Patch("/update/{id}", ctrl.Update)
+	r.Get("/me", ctrl.GetMe)
+	r.Patch("/me", ctrl.UpdateMe)
+	r.Group(func(r chi.Router) {
+		r.Use(auth.RequireAdmin)
+		r.Post("/create", ctrl.Create)
+		r.Get("/getAll", ctrl.GetAll)
+		r.Get("/getById/{id}", ctrl.GetById)
+		r.Patch("/update/{id}", ctrl.Update)
+	})
 	return r
 }
 
@@ -91,7 +96,7 @@ func sessionRoutes(ctrl *workoutsession.Controller) chi.Router {
 	return r
 }
 
-func exerciseSetRoutes(ctrl *exerciseset.Controller) chi.Router {
+func exerciseSetRoutes(ctrl *workoutsession.SetsController) chi.Router {
 	r := chi.NewRouter()
 	r.Post("/create", ctrl.Create)
 	r.Get("/getAll", ctrl.GetAll)
@@ -102,15 +107,15 @@ func exerciseSetRoutes(ctrl *exerciseset.Controller) chi.Router {
 	return r
 }
 
-func userRoutineRoutes(ctrl *userroutine.Controller) chi.Router {
+func userRoutineRoutes(ctrl *routine.AssignmentsController) chi.Router {
 	r := chi.NewRouter()
 	r.Post("/assign", ctrl.Assign)
 	r.Get("/byUser/{userId}", ctrl.GetByUser)
-	r.Get("/byRoutine/{routineId}", ctrl.GetByRoutine)
+	r.With(auth.RequireAdmin).Get("/byRoutine/{routineId}", ctrl.GetByRoutine)
 	return r
 }
 
-func routineExerciseRoutes(ctrl *routineexercise.Controller) chi.Router {
+func routineExerciseRoutes(ctrl *routine.ExercisesController) chi.Router {
 	r := chi.NewRouter()
 	r.Post("/add", ctrl.AddExercise)
 	r.Get("/byRoutine/{routineId}", ctrl.GetByRoutine)

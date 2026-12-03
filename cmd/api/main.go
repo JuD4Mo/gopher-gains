@@ -8,16 +8,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JuD4Mo/gopher-gains/internal/auth"
 	"github.com/JuD4Mo/gopher-gains/internal/config"
 	"github.com/JuD4Mo/gopher-gains/internal/database"
 	"github.com/JuD4Mo/gopher-gains/internal/exercise"
-	"github.com/JuD4Mo/gopher-gains/internal/exerciseset"
+	"github.com/JuD4Mo/gopher-gains/internal/keycloak"
 	"github.com/JuD4Mo/gopher-gains/internal/router"
 	"github.com/JuD4Mo/gopher-gains/internal/routine"
-	"github.com/JuD4Mo/gopher-gains/internal/routineexercise"
 	"github.com/JuD4Mo/gopher-gains/internal/server"
 	"github.com/JuD4Mo/gopher-gains/internal/user"
-	"github.com/JuD4Mo/gopher-gains/internal/userroutine"
 	"github.com/JuD4Mo/gopher-gains/internal/workoutsession"
 	"github.com/JuD4Mo/gopher-gains/pkg/logger"
 )
@@ -49,24 +48,24 @@ func main() {
 	routineController := routine.NewController(routineService, srv)
 
 	userRepo := user.NewRepository(srv.DB.Pool)
-	userService := user.NewService(userRepo)
+	userService := user.NewService(userRepo, keycloak.NewClient(cfg.Auth))
 	userController := user.NewController(userService, srv)
 
 	sessionRepo := workoutsession.NewRepository(srv.DB.Pool)
 	sessionService := workoutsession.NewService(sessionRepo)
 	sessionController := workoutsession.NewController(sessionService, srv)
 
-	setRepo := exerciseset.NewRepository(srv.DB.Pool)
-	setService := exerciseset.NewService(setRepo, exerciseService)
-	setController := exerciseset.NewController(setService, srv)
+	setRepo := workoutsession.NewSetsRepository(srv.DB.Pool)
+	setService := workoutsession.NewSetsService(setRepo, exerciseService, sessionService)
+	setController := workoutsession.NewSetsController(setService, srv)
 
-	userRoutineRepo := userroutine.NewRepository(srv.DB.Pool)
-	userRoutineService := userroutine.NewService(userRoutineRepo)
-	userRoutineController := userroutine.NewController(userRoutineService)
+	userRoutineRepo := routine.NewAssignmentsRepository(srv.DB.Pool)
+	userRoutineService := routine.NewAssignmentsService(userRoutineRepo, routineService)
+	userRoutineController := routine.NewAssignmentsController(userRoutineService)
 
-	routineExerciseRepo := routineexercise.NewRepository(srv.DB.Pool)
-	routineExerciseService := routineexercise.NewService(routineExerciseRepo)
-	routineExerciseController := routineexercise.NewController(routineExerciseService)
+	routineExerciseRepo := routine.NewExercisesRepository(srv.DB.Pool)
+	routineExerciseService := routine.NewExercisesService(routineExerciseRepo, routineService)
+	routineExerciseController := routine.NewExercisesController(routineExerciseService)
 
 	controllers := router.Controllers{
 		ExerciseController:        exerciseController,
@@ -78,7 +77,7 @@ func main() {
 		RoutineExerciseController: routineExerciseController,
 	}
 
-	r := router.NewRouter(srv, controllers)
+	r := router.NewRouter(srv, controllers, auth.NewMiddleware(cfg.Auth, userService))
 
 	srv.SetupHTTPServer(r)
 

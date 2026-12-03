@@ -16,7 +16,18 @@ type (
 		Email    *string `json:"email" validate:"omitempty,email"`
 		Password *string `json:"password" validate:"omitempty,min=8"`
 	}
+
+	// UpdateMeDto is what people may change about themselves. Email and password
+	// are left out on purpose: Keycloak asks for the current password first.
+	UpdateMeDto struct {
+		Name     string `json:"name" validate:"required,min=1,max=50"`
+		LastName string `json:"lastName" validate:"required,min=1,max=50"`
+	}
 )
+
+func (u *UpdateMeDto) Validate() error {
+	return nil
+}
 
 func (c *CreateUserDto) Validate() error {
 	return nil

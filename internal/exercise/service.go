@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/JuD4Mo/gopher-gains/internal/auth"
 	"github.com/JuD4Mo/gopher-gains/internal/errs"
 )
 
@@ -48,7 +49,7 @@ func (s *service) Count(ctx context.Context, filters Filters) (int, error) {
 func (s *service) GetExerciseById(ctx context.Context, id int) (*Exercise, error) {
 	exercise, err := s.repo.GetById(ctx, id)
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if errors.Is(err, errs.ErrNotFound) {
 			return nil, errs.NewNotFoundError(
 				fmt.Sprintf("error! exercise with id: %d not found", id),
 				true,
@@ -61,15 +62,24 @@ func (s *service) GetExerciseById(ctx context.Context, id int) (*Exercise, error
 	return exercise, nil
 }
 
-func (s *service) GetExercise1RM(ctx context.Context, exerciseId int) (float64, error) {
+func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int) (float64, error) {
 	//check if the exercise exists
 	_, err := s.GetExerciseById(ctx, exerciseId)
 	if err != nil {
 		return 0, err
 	}
 
-	oneRM, err := s.repo.GetExercise1RM(ctx, exerciseId)
+	userId = auth.From(ctx).TargetUser(userId)
+
+	oneRM, err := s.repo.GetExercise1RM(ctx, userId, exerciseId)
 	if err != nil {
+		if errors.Is(err, errs.ErrNotFound) {
+			return 0, errs.NewNotFoundError(
+				fmt.Sprintf("user with id: %d has no sets for exercise with id: %d yet", userId, exerciseId),
+				true,
+				nil,
+			)
+		}
 		return 0, err
 	}
 

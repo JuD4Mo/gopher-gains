@@ -12,7 +12,7 @@ type (
 
 	UpdateExerciseDto struct {
 		Name              *string `json:"name" validate:"omitempty,min=1,max=50"`
-		Description       *string `json:"description" validate:"omitempty,min=1,max=50"`
+		Description       *string `json:"description" validate:"omitempty,min=1"`
 		ExecutionTip      *string `json:"executionTip" validate:"omitempty,min=1"`
 		TargetMuscleGroup *string `json:"muscleGroup" validate:"omitempty,oneof=chest back legs arms delts abs"`
 	}

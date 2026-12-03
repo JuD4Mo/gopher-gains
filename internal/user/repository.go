@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -20,28 +21,28 @@ func NewRepository(pool *pgxpool.Pool) Repository {
 	}
 }
 
-func (r *repo) Create(ctx context.Context, createUserDto *CreateUserDto) (*User, error) {
+func (r *repo) Create(ctx context.Context, createUserDto *CreateUserDto, keycloakId string) (*User, error) {
 	stmt := `
 		INSERT INTO "user" (
 			name,
 			last_name,
 			email,
-			password
+			keycloak_id
 		)
 		VALUES (
 			@name,
 			@lastName,
 			@email,
-			@password
+			@keycloakId
 		)
 		RETURNING *
 	`
 
 	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
-		"name":     createUserDto.Name,
-		"lastName": createUserDto.LastName,
-		"email":    createUserDto.Email,
-		"password": createUserDto.Password,
+		"name":       createUserDto.Name,
+		"lastName":   createUserDto.LastName,
+		"email":      createUserDto.Email,
+		"keycloakId": keycloakId,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error inserting user: %w", err)
@@ -120,7 +121,7 @@ func (r *repo) GetById(ctx context.Context, id int) (*User, error) {
 	user, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[User])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w", ErrNotFound)
+			return nil, fmt.Errorf("%w", errs.ErrNotFound)
 		}
 		return nil, fmt.Errorf("error getting user: %w", err)
 	}
@@ -151,10 +152,7 @@ func (r *repo) Update(ctx context.Context, id int, updateUserDto *UpdateUserDto)
 		args["email"] = *updateUserDto.Email
 	}
 
-	if updateUserDto.Password != nil {
-		columns = append(columns, "password=@password")
-		args["password"] = *updateUserDto.Password
-	}
+	columns = append(columns, "updated_at=CURRENT_TIMESTAMP")
 
 	stmt += strings.Join(columns, ",")
 	stmt += " WHERE id=@id RETURNING *"
@@ -205,4 +203,45 @@ func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
 	}
 
 	return count, nil
+}
+
+func (r *repo) one(ctx context.Context, stmt string, args pgx.NamedArgs) (*User, error) {
+	rows, err := r.pool.Query(ctx, stmt, args)
+	if err != nil {
+		return nil, fmt.Errorf("error querying user: %w", err)
+	}
+
+	user, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[User])
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errs.ErrNotFound
+		}
+		return nil, fmt.Errorf("error collecting user: %w", err)
+	}
+
+	return &user, nil
+}
+
+func (r *repo) GetByKeycloakId(ctx context.Context, keycloakId string) (*User, error) {
+	return r.one(ctx, `SELECT * FROM "user" WHERE keycloak_id = @keycloakId`, pgx.NamedArgs{"keycloakId": keycloakId})
+}
+
+// LinkByEmail joins a user that existed before Keycloak with its new account.
+func (r *repo) LinkByEmail(ctx context.Context, email, keycloakId string) (*User, error) {
+	return r.one(ctx, `
+		UPDATE "user"
+		SET keycloak_id = @keycloakId
+		WHERE keycloak_id IS NULL AND lower(email) = lower(@email)
+		RETURNING *
+	`, pgx.NamedArgs{"email": email, "keycloakId": keycloakId})
+}
+
+// CreateFromToken is safe when the first requests of a new user arrive together.
+func (r *repo) CreateFromToken(ctx context.Context, name, lastName, email, keycloakId string) (*User, error) {
+	return r.one(ctx, `
+		INSERT INTO "user" (name, last_name, email, keycloak_id)
+		VALUES (@name, @lastName, @email, @keycloakId)
+		ON CONFLICT (keycloak_id) DO UPDATE SET keycloak_id = EXCLUDED.keycloak_id
+		RETURNING *
+	`, pgx.NamedArgs{"name": name, "lastName": lastName, "email": email, "keycloakId": keycloakId})
 }
