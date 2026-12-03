@@ -1,4 +1,4 @@
-package userroutine
+package routine
 
 import (
 	"context"
@@ -8,17 +8,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type repo struct {
+type assignmentsRepo struct {
 	pool *pgxpool.Pool
 }
 
-func NewRepository(pool *pgxpool.Pool) Repository {
-	return &repo{
+func NewAssignmentsRepository(pool *pgxpool.Pool) AssignmentsRepository {
+	return &assignmentsRepo{
 		pool: pool,
 	}
 }
 
-func (r *repo) Create(ctx context.Context, createDto *CreateUserRoutineDto) (*UserRoutine, error) {
+func (r *assignmentsRepo) Create(ctx context.Context, createDto *CreateUserRoutineDto) (*UserRoutine, error) {
 	stmt := `
 		INSERT INTO user_routine (
 			user_id,
@@ -47,7 +47,7 @@ func (r *repo) Create(ctx context.Context, createDto *CreateUserRoutineDto) (*Us
 	return &userRoutine, nil
 }
 
-func (r *repo) GetByUserId(ctx context.Context, userId int) ([]UserRoutine, error) {
+func (r *assignmentsRepo) GetByUserId(ctx context.Context, userId int) ([]UserRoutine, error) {
 	stmt := `
 		SELECT * FROM user_routine
 		WHERE user_id = @userId
@@ -66,7 +66,7 @@ func (r *repo) GetByUserId(ctx context.Context, userId int) ([]UserRoutine, erro
 	return routines, nil
 }
 
-func (r *repo) GetByRoutineId(ctx context.Context, routineId int) ([]UserRoutine, error) {
+func (r *assignmentsRepo) GetByRoutineId(ctx context.Context, routineId int) ([]UserRoutine, error) {
 	stmt := `
 		SELECT * FROM user_routine
 		WHERE routine_id = @routineId

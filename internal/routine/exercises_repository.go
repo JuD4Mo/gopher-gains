@@ -1,24 +1,37 @@
-package routineexercise
+package routine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type repo struct {
+// Name of the UNIQUE (routine_id, step_number) constraint, see migration 003.
+const uniqueStepConstraint = "routine_exercise_routine_id_step_number_key"
+
+var errDuplicateStep = errors.New("duplicate step number")
+
+func isDuplicateStep(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.ConstraintName == uniqueStepConstraint
+}
+
+type exercisesRepo struct {
 	pool *pgxpool.Pool
 }
 
-func NewRepository(pool *pgxpool.Pool) Repository {
-	return &repo{
+func NewExercisesRepository(pool *pgxpool.Pool) ExercisesRepository {
+	return &exercisesRepo{
 		pool: pool,
 	}
 }
 
-func (r *repo) Create(ctx context.Context, createDto *CreateRoutineExerciseDto) (*RoutineExercise, error) {
+func (r *exercisesRepo) Create(ctx context.Context, createDto *CreateRoutineExerciseDto) (*RoutineExercise, error) {
 	stmt := `
 		INSERT INTO routine_exercise (
 			routine_id,
@@ -44,13 +57,16 @@ func (r *repo) Create(ctx context.Context, createDto *CreateRoutineExerciseDto) 
 
 	re, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[RoutineExercise])
 	if err != nil {
+		if isDuplicateStep(err) {
+			return nil, errDuplicateStep
+		}
 		return nil, fmt.Errorf("error collecting row from routine_exercise: %w", err)
 	}
 
 	return &re, nil
 }
 
-func (r *repo) GetByRoutineId(ctx context.Context, routineId int) ([]RoutineExercise, error) {
+func (r *exercisesRepo) GetByRoutineId(ctx context.Context, routineId int) ([]RoutineExercise, error) {
 	stmt := `
 		SELECT * FROM routine_exercise
 		WHERE routine_id = @routineId
@@ -70,7 +86,7 @@ func (r *repo) GetByRoutineId(ctx context.Context, routineId int) ([]RoutineExer
 	return exercises, nil
 }
 
-func (r *repo) UpdateStep(ctx context.Context, routineId, exerciseId int, stepNumber int) (*RoutineExercise, error) {
+func (r *exercisesRepo) UpdateStep(ctx context.Context, routineId, exerciseId int, stepNumber int) (*RoutineExercise, error) {
 	stmt := `
 		UPDATE routine_exercise
 		SET step_number = @stepNumber
@@ -89,24 +105,31 @@ func (r *repo) UpdateStep(ctx context.Context, routineId, exerciseId int, stepNu
 
 	re, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[RoutineExercise])
 	if err != nil {
+		if isDuplicateStep(err) {
+			return nil, errDuplicateStep
+		}
 		return nil, fmt.Errorf("error collecting updated routine exercise: %w", err)
 	}
 
 	return &re, nil
 }
 
-func (r *repo) Delete(ctx context.Context, routineId, exerciseId int) error {
+func (r *exercisesRepo) Delete(ctx context.Context, routineId, exerciseId int) error {
 	stmt := `
 		DELETE FROM routine_exercise
 		WHERE routine_id = @routineId AND exercise_id = @exerciseId
 	`
 
-	_, err := r.pool.Exec(ctx, stmt, pgx.NamedArgs{
+	tag, err := r.pool.Exec(ctx, stmt, pgx.NamedArgs{
 		"routineId":  routineId,
 		"exerciseId": exerciseId,
 	})
 	if err != nil {
 		return fmt.Errorf("error deleting routine exercise: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return errs.ErrNotFound
 	}
 
 	return nil

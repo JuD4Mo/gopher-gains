@@ -1,4 +1,4 @@
-package routineexercise
+package routine
 
 import "github.com/JuD4Mo/gopher-gains/pkg/validation"
 

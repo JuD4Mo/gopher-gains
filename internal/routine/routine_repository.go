@@ -6,9 +6,20 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// A member sees default routines, their own, and the ones assigned to them.
+const visibleCondition = `(
+	type = 'default'
+	OR owner_id = @visibleTo
+	OR EXISTS (
+		SELECT 1 FROM user_routine ur
+		WHERE ur.routine_id = routine.id AND ur.user_id = @visibleTo
+	)
+)`
 
 type repo struct {
 	pool *pgxpool.Pool
@@ -20,19 +31,21 @@ func NewRepository(pool *pgxpool.Pool) Repository {
 	}
 }
 
-func (r *repo) Create(ctx context.Context, createRoutineDto *CreateRoutineDto) (*Routine, error) {
+func (r *repo) Create(ctx context.Context, createRoutineDto *CreateRoutineDto, ownerId int) (*Routine, error) {
 	stmt := `
 		INSERT INTO routine (
 			name,
 			description,
 			frequency,
-			type
+			type,
+			owner_id
 		)
 		VALUES (
 			@name,
 			@description,
 			@frequency,
-			@type
+			@type,
+			@ownerId
 		)
 		RETURNING *
 	`
@@ -42,6 +55,7 @@ func (r *repo) Create(ctx context.Context, createRoutineDto *CreateRoutineDto) (
 		"description": createRoutineDto.Description,
 		"frequency":   createRoutineDto.Frequency,
 		"type":        createRoutineDto.RoutineType,
+		"ownerId":     ownerId,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error inserting routine: %w", err)
@@ -62,6 +76,11 @@ func (r *repo) GetAll(ctx context.Context, filters Filters, limit, offset int) (
 
 	args := pgx.NamedArgs{}
 	conditions := []string{}
+
+	if filters.VisibleTo != 0 {
+		conditions = append(conditions, visibleCondition)
+		args["visibleTo"] = filters.VisibleTo
+	}
 
 	if filters.Name != "" {
 		conditions = append(conditions, "name ILIKE @name")
@@ -108,14 +127,18 @@ func (r *repo) GetAll(ctx context.Context, filters Filters, limit, offset int) (
 	return routines, nil
 }
 
-func (r *repo) GetById(ctx context.Context, id int) (*Routine, error) {
+func (r *repo) GetById(ctx context.Context, id, visibleTo int) (*Routine, error) {
 	stmt := `
 		SELECT * FROM routine
 		WHERE id = @id
 	`
-	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
-		"id": id,
-	})
+	args := pgx.NamedArgs{"id": id}
+	if visibleTo != 0 {
+		stmt += " AND " + visibleCondition
+		args["visibleTo"] = visibleTo
+	}
+
+	rows, err := r.pool.Query(ctx, stmt, args)
 	if err != nil {
 		return nil, fmt.Errorf("error executing routine getById: %w", err)
 	}
@@ -123,7 +146,7 @@ func (r *repo) GetById(ctx context.Context, id int) (*Routine, error) {
 	routine, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Routine])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w", ErrNotFound)
+			return nil, fmt.Errorf("%w", errs.ErrNotFound)
 		}
 		return nil, fmt.Errorf("error collecting routine row: %w", err)
 	}
@@ -182,6 +205,11 @@ func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
 	`
 	args := pgx.NamedArgs{}
 	conditions := []string{}
+
+	if filters.VisibleTo != 0 {
+		conditions = append(conditions, visibleCondition)
+		args["visibleTo"] = filters.VisibleTo
+	}
 
 	if filters.Name != "" {
 		conditions = append(conditions, "name ILIKE @name")
