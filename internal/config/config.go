@@ -16,6 +16,7 @@ type Config struct {
 	Server     ServerConfig      `koanf:"server" validate:"required"`
 	Database   DatabaseConfig    `koanf:"database" validate:"required"`
 	Pagination PaginationDefault `koanf:"pagination" validate:"required"`
+	Auth       AuthConfig        `koanf:"auth" validate:"required"`
 }
 
 type Primary struct {
@@ -32,6 +33,17 @@ type ServerConfig struct {
 
 type PaginationDefault struct {
 	PaginatorLimitDefault int `koanf:"paginator_limit_default" validate:"required"`
+}
+
+// AuthConfig says how to reach Keycloak.
+type AuthConfig struct {
+	Issuer       string `koanf:"issuer" validate:"required,url"`
+	JWKSURL      string `koanf:"jwks_url" validate:"required,url"`
+	Audience     string `koanf:"audience" validate:"required"`
+	TokenURL     string `koanf:"token_url" validate:"required,url"`
+	AdminURL     string `koanf:"admin_url" validate:"required,url"`
+	ClientID     string `koanf:"client_id" validate:"required"`
+	ClientSecret string `koanf:"client_secret" validate:"required"`
 }
 
 type DatabaseConfig struct {
