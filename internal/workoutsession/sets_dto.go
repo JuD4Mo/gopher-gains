@@ -18,6 +18,8 @@ type (
 		Rir *float64 `json:"rir" validate:"omitempty,min=0,max=10"`
 		// The last repetition was tried and missed. It sets the RIR to 0.
 		ToFailure bool `json:"toFailure"`
+		// "rir" (the default) or "rpe": how the effort was written.
+		EffortScale string `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
 	}
 
 	UpdateExerciseSetDto struct {
@@ -25,6 +27,7 @@ type (
 		Repetitions *int     `json:"repetitions" validate:"omitempty"`
 		Rir         *float64 `json:"rir" validate:"omitempty,min=0,max=10"`
 		ToFailure   *bool    `json:"toFailure"`
+		EffortScale *string  `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
 		StepNumber  *int     `json:"stepNumber" validate:"omitempty"`
 	}
 
@@ -52,7 +55,7 @@ func validateRir(rir *float64) error {
 }
 
 func (c *UpdateExerciseSetDto) Validate() error {
-	if c.Weight == nil && c.Repetitions == nil && c.Rir == nil && c.ToFailure == nil && c.StepNumber == nil {
+	if c.Weight == nil && c.Repetitions == nil && c.Rir == nil && c.ToFailure == nil && c.EffortScale == nil && c.StepNumber == nil {
 		return validation.CustomValidationErrors{
 			{Field: "body", Message: "at least one field must be provided for update"},
 		}

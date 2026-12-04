@@ -23,7 +23,7 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 - Exercise catalog organized by muscle group.
 - Default routines, managed by administrators, and custom routines owned by each user.
 - Ordered exercises within a routine, and assignment of routines to users.
-- Workout sessions with weight, repetitions, RIR (repetitions in reserve) and failure per set. RPE is 10 - RIR.
+- Workout sessions with weight, repetitions, RIR (repetitions in reserve) or RPE, and failure per set. Each set keeps the scale it was written in; the value is stored as RIR (RPE = 10 - RIR).
 - Estimated one-repetition maximum, averaging the Epley and Brzycki formulas.
 - Progress of a set compared with the previous session.
 - Access control by role and by ownership.
