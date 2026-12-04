@@ -3,7 +3,9 @@ package workoutsession
 import (
 	"net/http"
 	"strconv"
+	"time"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/JuD4Mo/gopher-gains/internal/response"
 	"github.com/JuD4Mo/gopher-gains/internal/server"
 	"github.com/JuD4Mo/gopher-gains/pkg/meta"
@@ -57,6 +59,19 @@ func (c *Controller) GetAll(w http.ResponseWriter, r *http.Request) {
 		UserId: userId,
 		Status: SessionStatusEnum(queryParams.Get("status")),
 		Order:  order,
+	}
+
+	for name, target := range map[string]*time.Time{"from": &filters.From, "to": &filters.To} {
+		value := queryParams.Get(name)
+		if value == "" {
+			continue
+		}
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			response.Error(w, errs.NewBadRequestError(name+" must be an RFC 3339 date", true, nil, nil))
+			return
+		}
+		*target = parsed
 	}
 
 	limit, _ := strconv.Atoi(queryParams.Get("limit"))

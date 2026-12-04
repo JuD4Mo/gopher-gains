@@ -23,7 +23,7 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 - Exercise catalog organized by muscle group.
 - Default routines, managed by administrators, and custom routines owned by each user.
 - Ordered exercises within a routine, and assignment of routines to users.
-- Workout sessions with weight, repetitions and RIR (repetitions in reserve) per set.
+- Workout sessions with weight, repetitions, RIR (repetitions in reserve) and failure per set. RPE is 10 - RIR.
 - Estimated one-repetition maximum, averaging the Epley and Brzycki formulas.
 - Progress of a set compared with the previous session.
 - Access control by role and by ownership.
@@ -195,17 +195,17 @@ Base path: `/api/v1`. Routes marked with **A** require the `admin` role.
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/sessions/create` | |
-| `GET` | `/sessions/getAll` | Filters: `userId`, `status` |
+| `POST` | `/sessions/create` | Optional `routineId`, the routine to follow |
+| `GET` | `/sessions/getAll` | Filters: `userId`, `status`, `from`, `to` (RFC 3339) |
 | `GET` | `/sessions/getById/{id}` | |
 | `PATCH` | `/sessions/update/{id}` | |
 | `DELETE` | `/sessions/delete/{id}` | |
-| `POST` | `/sets/create` | |
+| `POST` | `/sets/create` | Only while the session is open |
 | `GET` | `/sets/getAll` | Filters: `userId`, `wsessionId`, `exerciseId` |
 | `GET` | `/sets/getById/{id}` | |
 | `GET` | `/sets/progress` | Parameters: `userId`, `exerciseId`, `step`, `specificDate` |
-| `PATCH` | `/sets/update/{id}` | |
-| `DELETE` | `/sets/delete/{id}` | |
+| `PATCH` | `/sets/update/{id}` | Only while the session is open |
+| `DELETE` | `/sets/delete/{id}` | Only while the session is open |
 
 ### Users
 

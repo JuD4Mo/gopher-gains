@@ -52,7 +52,7 @@ func main() {
 	userController := user.NewController(userService, srv)
 
 	sessionRepo := workoutsession.NewRepository(srv.DB.Pool)
-	sessionService := workoutsession.NewService(sessionRepo)
+	sessionService := workoutsession.NewService(sessionRepo, routineService)
 	sessionController := workoutsession.NewController(sessionService, srv)
 
 	setRepo := workoutsession.NewSetsRepository(srv.DB.Pool)

@@ -29,7 +29,8 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			step_number,
 			weight,
 			repetitions,
-			rir
+			rir,
+			to_failure
 		)
 		VALUES (
 			@wsessionId,
@@ -37,7 +38,8 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			@stepNumber,
 			@weight,
 			@repetitions,
-			@rir
+			@rir,
+			@toFailure
 		)
 		RETURNING *
 	`
@@ -48,6 +50,7 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 		"stepNumber":  createDto.StepNumber,
 		"weight":      createDto.Weight,
 		"repetitions": createDto.Repetitions,
+		"toFailure":   createDto.ToFailure,
 	}
 
 	if createDto.Rir != nil {
@@ -163,6 +166,11 @@ func (r *setsRepo) Update(ctx context.Context, id int, updateDto *UpdateExercise
 	if updateDto.Rir != nil {
 		columns = append(columns, "rir=@rir")
 		args["rir"] = *updateDto.Rir
+	}
+
+	if updateDto.ToFailure != nil {
+		columns = append(columns, "to_failure=@toFailure")
+		args["toFailure"] = *updateDto.ToFailure
 	}
 
 	if updateDto.StepNumber != nil {

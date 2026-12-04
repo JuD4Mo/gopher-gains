@@ -25,10 +25,12 @@ func (r *repo) Create(ctx context.Context, createDto *CreateWorkoutSessionDto) (
 	stmt := `
 		INSERT INTO workout_session (
 			user_id,
+			routine_id,
 			observations
 		)
 		VALUES (
 			@userId,
+			@routineId,
 			@observations
 		)
 		RETURNING *
@@ -36,6 +38,7 @@ func (r *repo) Create(ctx context.Context, createDto *CreateWorkoutSessionDto) (
 
 	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
 		"userId":       createDto.UserId,
+		"routineId":    createDto.RoutineId,
 		"observations": createDto.Observations,
 	})
 	if err != nil {
@@ -62,6 +65,16 @@ func (r *repo) GetAll(ctx context.Context, filters Filters, limit, offset int) (
 	if filters.Status != "" {
 		conditions = append(conditions, "status = @status")
 		args["status"] = filters.Status
+	}
+
+	if !filters.From.IsZero() {
+		conditions = append(conditions, "start_time >= @from")
+		args["from"] = filters.From
+	}
+
+	if !filters.To.IsZero() {
+		conditions = append(conditions, "start_time < @to")
+		args["to"] = filters.To
 	}
 
 	stmt := `SELECT * FROM workout_session`
@@ -188,6 +201,16 @@ func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
 	if filters.Status != "" {
 		conditions = append(conditions, "status = @status")
 		args["status"] = filters.Status
+	}
+
+	if !filters.From.IsZero() {
+		conditions = append(conditions, "start_time >= @from")
+		args["from"] = filters.From
+	}
+
+	if !filters.To.IsZero() {
+		conditions = append(conditions, "start_time < @to")
+		args["to"] = filters.To
 	}
 
 	stmt := `SELECT COUNT(*) FROM workout_session`

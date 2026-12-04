@@ -7,20 +7,30 @@ import (
 
 	"github.com/JuD4Mo/gopher-gains/internal/auth"
 	"github.com/JuD4Mo/gopher-gains/internal/errs"
+	"github.com/JuD4Mo/gopher-gains/internal/routine"
 )
 
 type service struct {
-	repo Repository
+	repo           Repository
+	routineService routine.Service
 }
 
-func NewService(repo Repository) Service {
+func NewService(repo Repository, routineService routine.Service) Service {
 	return &service{
-		repo: repo,
+		repo:           repo,
+		routineService: routineService,
 	}
 }
 
 func (s *service) CreateSession(ctx context.Context, createDto *CreateWorkoutSessionDto) (*WorkoutSession, error) {
 	createDto.UserId = auth.From(ctx).TargetUser(createDto.UserId)
+
+	// Only a routine the caller can see may be followed.
+	if createDto.RoutineId != nil {
+		if _, err := s.routineService.GetRoutineById(ctx, *createDto.RoutineId); err != nil {
+			return nil, err
+		}
+	}
 
 	session, err := s.repo.Create(ctx, createDto)
 	if err != nil {

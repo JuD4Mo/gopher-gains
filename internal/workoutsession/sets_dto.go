@@ -1,6 +1,7 @@
 package workoutsession
 
 import (
+	"math"
 	"time"
 
 	"github.com/JuD4Mo/gopher-gains/pkg/validation"
@@ -13,13 +14,17 @@ type (
 		StepNumber  int     `json:"stepNumber" validate:"required"`
 		Weight      float64 `json:"weight" validate:"required"`
 		Repetitions int     `json:"repetitions" validate:"required"`
-		Rir         *int    `json:"rir" validate:"omitempty,min=0,max=10"`
+		// Repetitions in reserve, in steps of 0.5. RPE is 10 - RIR.
+		Rir *float64 `json:"rir" validate:"omitempty,min=0,max=10"`
+		// The last repetition was tried and missed. It sets the RIR to 0.
+		ToFailure bool `json:"toFailure"`
 	}
 
 	UpdateExerciseSetDto struct {
 		Weight      *float64 `json:"weight" validate:"omitempty"`
 		Repetitions *int     `json:"repetitions" validate:"omitempty"`
-		Rir         *int     `json:"rir" validate:"omitempty,min=0,max=10"`
+		Rir         *float64 `json:"rir" validate:"omitempty,min=0,max=10"`
+		ToFailure   *bool    `json:"toFailure"`
 		StepNumber  *int     `json:"stepNumber" validate:"omitempty"`
 	}
 
@@ -34,16 +39,25 @@ type (
 )
 
 func (c *CreateExerciseSetDto) Validate() error {
+	return validateRir(c.Rir)
+}
+
+func validateRir(rir *float64) error {
+	if rir != nil && *rir*2 != math.Trunc(*rir*2) {
+		return validation.CustomValidationErrors{
+			{Field: "rir", Message: "must be in steps of 0.5"},
+		}
+	}
 	return nil
 }
 
 func (c *UpdateExerciseSetDto) Validate() error {
-	if c.Weight == nil && c.Repetitions == nil && c.Rir == nil && c.StepNumber == nil {
+	if c.Weight == nil && c.Repetitions == nil && c.Rir == nil && c.ToFailure == nil && c.StepNumber == nil {
 		return validation.CustomValidationErrors{
 			{Field: "body", Message: "at least one field must be provided for update"},
 		}
 	}
-	return nil
+	return validateRir(c.Rir)
 }
 
 func (c *SetProgressResponseDto) Validate() error {

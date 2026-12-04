@@ -10,7 +10,8 @@ type (
 		StepNumber  int       `json:"stepNumber" db:"step_number"`
 		Weight      float64   `json:"weight" db:"weight"`
 		Repetitions int       `json:"repetitions" db:"repetitions"`
-		Rir         int       `json:"rir" db:"rir"`
+		Rir         float64   `json:"rir" db:"rir"`
+		ToFailure   bool      `json:"toFailure" db:"to_failure"`
 		CreatedAt   time.Time `json:"createdAt" db:"created_at"`
 	}
 

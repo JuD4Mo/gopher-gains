@@ -25,9 +25,12 @@ func NewSetsService(repo SetsRepository, exerciseService exercise.Service, sessi
 }
 
 func (s *setsService) CreateSet(ctx context.Context, createDto *CreateExerciseSetDto) (*ExerciseSet, error) {
-	// Also checks that the session belongs to the caller.
-	if _, err := s.sessionService.GetSessionById(ctx, createDto.WsessionId); err != nil {
+	if err := s.checkOpen(ctx, createDto.WsessionId); err != nil {
 		return nil, err
+	}
+
+	if createDto.ToFailure {
+		createDto.Rir = new(float64)
 	}
 
 	set, err := s.repo.Create(ctx, createDto)
@@ -70,18 +73,41 @@ func (s *setsService) GetSetById(ctx context.Context, id int) (*ExerciseSet, err
 	return set, nil
 }
 
+// checkOpen fails unless the session belongs to the caller and is still in progress:
+// a finished session is a record and its sets do not change.
+func (s *setsService) checkOpen(ctx context.Context, wsessionId int) error {
+	session, err := s.sessionService.GetSessionById(ctx, wsessionId)
+	if err != nil {
+		return err
+	}
+	if session.Status == SessionStatusFinished {
+		return errs.NewConflictError("this session is finished, its sets cannot change", true)
+	}
+	return nil
+}
+
 func (s *setsService) UpdateSet(ctx context.Context, id int, updateDto *UpdateExerciseSetDto) (*ExerciseSet, error) {
-	_, err := s.GetSetById(ctx, id)
+	set, err := s.GetSetById(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkOpen(ctx, set.WsessionId); err != nil {
+		return nil, err
+	}
+
+	// A set taken to failure has nothing in reserve, and the other way around.
+	if updateDto.ToFailure != nil && *updateDto.ToFailure {
+		updateDto.Rir = new(float64)
+	} else if updateDto.Rir != nil && *updateDto.Rir > 0 {
+		updateDto.ToFailure = new(bool)
+	}
+
+	updated, err := s.repo.Update(ctx, id, updateDto)
 	if err != nil {
 		return nil, err
 	}
 
-	set, err := s.repo.Update(ctx, id, updateDto)
-	if err != nil {
-		return nil, err
-	}
-
-	return set, nil
+	return updated, nil
 }
 
 func (s *setsService) GetSetProgress(ctx context.Context, userId int, exerciseId int, step int, specificDate string) (*SetProgressResponseDto, error) {
@@ -102,11 +128,15 @@ func (s *setsService) GetSetProgress(ctx context.Context, userId int, exerciseId
 }
 
 func (s *setsService) DeleteExerciseSet(ctx context.Context, id int) error {
-	if _, err := s.GetSetById(ctx, id); err != nil {
+	set, err := s.GetSetById(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.checkOpen(ctx, set.WsessionId); err != nil {
 		return err
 	}
 
-	err := s.repo.Delete(ctx, id)
+	err = s.repo.Delete(ctx, id)
 	if err == errs.ErrNotFound {
 		return errs.NewNotFoundError(
 			fmt.Sprintf("error! session with id: %d not found", id),

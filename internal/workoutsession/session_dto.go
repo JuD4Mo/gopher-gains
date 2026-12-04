@@ -10,6 +10,7 @@ type (
 	CreateWorkoutSessionDto struct {
 		// Only admins may set it; for anyone else it is the signed in user.
 		UserId       int     `json:"userId"`
+		RoutineId    *int    `json:"routineId" validate:"omitempty,gt=0"`
 		Observations *string `json:"observations"`
 	}
 
