@@ -15,6 +15,15 @@ type (
 		UpdatedAt         time.Time       `json:"updatedAt" db:"updated_at"`
 	}
 
+	// OneRepMax is an estimate of the most weight that could be lifted once,
+	// taken from the best recent set.
+	OneRepMax struct {
+		OneRm       float64   `json:"oneRm" db:"one_rm"`
+		Weight      float64   `json:"weight" db:"weight"`
+		Repetitions int       `json:"repetitions" db:"repetitions"`
+		Date        time.Time `json:"date" db:"date"`
+	}
+
 	Filters struct {
 		Name        string
 		MuscleGroup string

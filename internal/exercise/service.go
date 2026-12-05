@@ -62,11 +62,11 @@ func (s *service) GetExerciseById(ctx context.Context, id int) (*Exercise, error
 	return exercise, nil
 }
 
-func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int) (float64, error) {
+func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*OneRepMax, error) {
 	//check if the exercise exists
 	_, err := s.GetExerciseById(ctx, exerciseId)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
 	userId = auth.From(ctx).TargetUser(userId)
@@ -74,13 +74,13 @@ func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int) (f
 	oneRM, err := s.repo.GetExercise1RM(ctx, userId, exerciseId)
 	if err != nil {
 		if errors.Is(err, errs.ErrNotFound) {
-			return 0, errs.NewNotFoundError(
-				fmt.Sprintf("user with id: %d has no sets for exercise with id: %d yet", userId, exerciseId),
+			return nil, errs.NewNotFoundError(
+				fmt.Sprintf("user with id: %d has no sets of 1 to 12 repetitions for exercise with id: %d yet", userId, exerciseId),
 				true,
 				nil,
 			)
 		}
-		return 0, err
+		return nil, err
 	}
 
 	return oneRM, nil

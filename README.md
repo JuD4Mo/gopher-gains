@@ -24,7 +24,7 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 - Default routines, managed by administrators, and custom routines owned by each user.
 - Ordered exercises within a routine, and assignment of routines to users.
 - Workout sessions with weight, repetitions, RIR (repetitions in reserve) or RPE, and failure per set. Each set keeps the scale it was written in; the value is stored as RIR (RPE = 10 - RIR).
-- Estimated one-repetition maximum, averaging the Epley and Brzycki formulas.
+- Estimated one-repetition maximum: the Epley and Brzycki formulas averaged on the best set (1 to 12 repetitions) of the four weeks before the exercise was last trained.
 - Progress of a set compared with the previous session.
 - Access control by role and by ownership.
 
@@ -172,7 +172,7 @@ Base path: `/api/v1`. Routes marked with **A** require the `admin` role.
 | `POST` | `/exercise/create` | **A** |
 | `GET` | `/exercise/getAll` | Filters: `name`, `muscleGroup` |
 | `GET` | `/exercise/getById/{id}` | |
-| `GET` | `/exercise/onerm/{exerciseId}` | Estimated one-repetition maximum. Optional: `userId` |
+| `GET` | `/exercise/onerm/{exerciseId}` | Estimated one-repetition maximum and the set it comes from. Optional: `userId` |
 | `PATCH` | `/exercise/update/{id}` | **A** |
 
 ### Routines

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/JuD4Mo/gopher-gains/internal/errs"
@@ -171,41 +170,50 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 	return &updatedExercise, nil
 }
 
-func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int) (float64, error) {
+// GetExercise1RM averages the Epley and Brzycki formulas on the best set of the
+// four weeks before the last time the exercise was trained: recent enough to
+// be today's strength, wide enough that one light day does not hide it.
+// Sets of more than 12 repetitions are left out, the formulas are not
+// reliable there.
+func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*OneRepMax, error) {
 	stmt := `
-			SELECT ((max_epley + max_brzycki) / 2.0) as onerm FROM 
-		(SELECT
-				MAX(es.weight * (1 + es.repetitions / 30.0)) AS max_epley,
-				MAX(es.weight / (1.0278 - (0.0278 * es.repetitions))) AS max_brzycki
-		FROM exercise_set es
-		JOIN workout_session ws ON ws.id = es.wsession_id
-		WHERE es.exercise_id = @exerciseId
-			AND ws.user_id = @userId
-			AND ws.start_time::date = (
-					SELECT ws.start_time::date
-					FROM workout_session ws
-					JOIN exercise_set es ON ws.id = es.wsession_id
-					WHERE es.exercise_id = @exerciseId
-						AND ws.user_id = @userId
-					ORDER BY ws.start_time DESC
-					LIMIT 1
-		))
+		WITH valid AS (
+			SELECT
+				es.weight,
+				es.repetitions,
+				ws.start_time,
+				(es.weight * (1 + es.repetitions / 30.0)
+					+ es.weight / (1.0278 - 0.0278 * es.repetitions)) / 2 AS one_rm
+			FROM exercise_set es
+			JOIN workout_session ws ON ws.id = es.wsession_id
+			WHERE es.exercise_id = @exerciseId
+				AND ws.user_id = @userId
+				AND es.repetitions BETWEEN 1 AND 12
+				AND es.weight > 0
+		)
+		SELECT round(one_rm, 1)::float8 AS one_rm, weight::float8 AS weight, repetitions, start_time AS date
+		FROM valid
+		WHERE start_time >= (SELECT max(start_time) FROM valid) - interval '28 days'
+		ORDER BY one_rm DESC, start_time DESC
+		LIMIT 1
 	`
-	// MAX returns NULL when the exercise has no sets for this user.
-	var oneRM *float64
-	err := r.pool.QueryRow(ctx, stmt, pgx.NamedArgs{
+	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
 		"userId":     userId,
 		"exerciseId": exerciseId,
-	}).Scan(&oneRM)
+	})
 	if err != nil {
-		return 0, fmt.Errorf("error executing 1RM: %w", err)
+		return nil, fmt.Errorf("error executing 1RM: %w", err)
 	}
 
-	if oneRM == nil {
-		return 0, errs.ErrNotFound
+	best, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[OneRepMax])
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errs.ErrNotFound
+		}
+		return nil, fmt.Errorf("error collecting 1RM: %w", err)
 	}
 
-	return math.Round((*oneRM * 100)) / 100, nil
+	return &best, nil
 }
 
 func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
