@@ -78,6 +78,17 @@ func LoadConfig() (*Config, error) {
 		logger.Fatal().Err(err).Msg("could not unmarshal main config")
 	}
 
+	// An env var holds one string: split "a,b" into separate origins.
+	var origins []string
+	for _, o := range mainConfig.Server.CORSAllowedOrigins {
+		for _, part := range strings.Split(o, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				origins = append(origins, part)
+			}
+		}
+	}
+	mainConfig.Server.CORSAllowedOrigins = origins
+
 	validate := validator.New()
 
 	err = validate.Struct(mainConfig)
