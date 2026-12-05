@@ -26,6 +26,7 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 - Workout sessions with weight, repetitions, RIR (repetitions in reserve) or RPE, and failure per set. Each set keeps the scale it was written in; the value is stored as RIR (RPE = 10 - RIR).
 - Estimated one-repetition maximum: the Epley and Brzycki formulas averaged on the best set (1 to 12 repetitions) of the four weeks before the exercise was last trained.
 - Progress of a set compared with the previous session.
+- Offline sync: a device sends the sessions and sets it changed without internet, and asks for what changed elsewhere. The newer change wins.
 - Access control by role and by ownership.
 
 ## Technology
@@ -207,6 +208,24 @@ Base path: `/api/v1`. Routes marked with **A** require the `admin` role.
 | `PATCH` | `/sets/update/{id}` | Only while the session is open |
 | `DELETE` | `/sets/delete/{id}` | Only while the session is open |
 
+### Sync
+
+For a device that works without internet. Both act on the caller's own sessions and sets.
+
+| Method | Path | |
+|---|---|---|
+| `POST` | `/sync/push` | Body: `sessions`, `sets` and `deletes`, each identified by a `clientId` (UUID) the device made up. Sets point to their session by `sessionClientId`. Returns how many were taken and skipped |
+| `GET` | `/sync/pull` | Everything changed after `since`, the `cursor` of the previous pull (start with `0`): sessions, sets and deletions |
+
+Rules:
+
+- **The newer change wins.** A change older than the saved one is skipped, and the pull that follows gives the device the version that won. A device clock ahead of the server counts as now.
+- **Deleted stays deleted.** A session or set that was deleted is not created again by an old device.
+- **A push is all or nothing**, in one transaction. Sets of a session that does not exist, or that belongs to someone else, are skipped.
+- Sync can change the sets of a finished session: the device decided while it was offline. The regular endpoints keep refusing.
+
+Every session and set also has `clientId` and `updatedAt` in the regular endpoints.
+
 ### Users
 
 | Method | Path | |
@@ -265,7 +284,7 @@ erDiagram
     exercise ||--o{ exercise_set : "is performed in"
 ```
 
-Migrations are in `internal/database/migrations`. Migration `004` removes the local password columns: the stored passwords are not recoverable afterwards, so back up existing databases first.
+Migrations are in `internal/database/migrations`. Migration `008` adds `client_id`, `updated_at` and a change number (`sync_seq`) to sessions and sets, and a `sync_tombstone` table that remembers deletions; triggers keep them up to date, also for the regular endpoints. Migration `004` removes the local password columns: the stored passwords are not recoverable afterwards, so back up existing databases first.
 
 ## Development
 

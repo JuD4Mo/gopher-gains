@@ -12,6 +12,11 @@ type (
 		Observations *string           `json:"observations" db:"observations"`
 		// The routine this session follows, if any.
 		RoutineId *int `json:"routineId" db:"routine_id"`
+		// Made up by the device that created the session, so it can be synced
+		// before the API gives it an id.
+		ClientId  string    `json:"clientId" db:"client_id"`
+		UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
+		SyncSeq   int64     `json:"-" db:"sync_seq"`
 	}
 
 	Filters struct {

@@ -17,6 +17,7 @@ import (
 	"github.com/JuD4Mo/gopher-gains/internal/routine"
 	"github.com/JuD4Mo/gopher-gains/internal/server"
 	"github.com/JuD4Mo/gopher-gains/internal/user"
+	"github.com/JuD4Mo/gopher-gains/internal/syncing"
 	"github.com/JuD4Mo/gopher-gains/internal/workoutsession"
 	"github.com/JuD4Mo/gopher-gains/pkg/logger"
 )
@@ -75,6 +76,7 @@ func main() {
 		ExerciseSetController:     setController,
 		UserRoutineController:     userRoutineController,
 		RoutineExerciseController: routineExerciseController,
+		SyncController:            syncing.NewController(syncing.NewRepository(srv.DB.Pool)),
 	}
 
 	r := router.NewRouter(srv, controllers, auth.NewMiddleware(cfg.Auth, userService))

@@ -15,6 +15,9 @@ type (
 		// "rir" or "rpe": how the effort was written. Rir holds the value either way.
 		EffortScale string    `json:"effortScale" db:"effort_scale"`
 		CreatedAt   time.Time `json:"createdAt" db:"created_at"`
+		ClientId    string    `json:"clientId" db:"client_id"`
+		UpdatedAt   time.Time `json:"updatedAt" db:"updated_at"`
+		SyncSeq     int64     `json:"-" db:"sync_seq"`
 	}
 
 	SetFilters struct {

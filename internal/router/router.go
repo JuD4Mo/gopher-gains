@@ -9,6 +9,7 @@ import (
 	"github.com/JuD4Mo/gopher-gains/internal/routine"
 	"github.com/JuD4Mo/gopher-gains/internal/server"
 	"github.com/JuD4Mo/gopher-gains/internal/user"
+	"github.com/JuD4Mo/gopher-gains/internal/syncing"
 	"github.com/JuD4Mo/gopher-gains/internal/workoutsession"
 
 	"github.com/go-chi/chi/v5"
@@ -20,6 +21,7 @@ type Controllers struct {
 	UserController            *user.Controller
 	SessionController         *workoutsession.Controller
 	ExerciseSetController     *workoutsession.SetsController
+	SyncController            *syncing.Controller
 	UserRoutineController     *routine.AssignmentsController
 	RoutineExerciseController *routine.ExercisesController
 }
@@ -48,6 +50,7 @@ func NewRouter(s *server.Server, controllers Controllers, authMw *auth.Middlewar
 		r.Mount("/sets", exerciseSetRoutes(controllers.ExerciseSetController))
 		r.Mount("/user-routines", userRoutineRoutes(controllers.UserRoutineController))
 		r.Mount("/routine-exercises", routineExerciseRoutes(controllers.RoutineExerciseController))
+		r.Mount("/sync", syncRoutes(controllers.SyncController))
 	})
 
 	return r
@@ -121,5 +124,12 @@ func routineExerciseRoutes(ctrl *routine.ExercisesController) chi.Router {
 	r.Get("/byRoutine/{routineId}", ctrl.GetByRoutine)
 	r.Patch("/updateStep/{routineId}/{exerciseId}", ctrl.UpdateStep)
 	r.Delete("/remove/{routineId}/{exerciseId}", ctrl.RemoveExercise)
+	return r
+}
+
+func syncRoutes(ctrl *syncing.Controller) chi.Router {
+	r := chi.NewRouter()
+	r.Post("/push", ctrl.Push)
+	r.Get("/pull", ctrl.Pull)
 	return r
 }
