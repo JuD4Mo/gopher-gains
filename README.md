@@ -20,7 +20,8 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 
 ## Features
 
-- Exercise catalog organized by muscle group.
+- Exercise catalog organized by muscle group, in English and Spanish (names and descriptions; execution tips are English only for now).
+- Exercises of your own: a member can add one the catalog lacks. Only its owner sees it.
 - Default routines, managed by administrators, and custom routines owned by each user.
 - Ordered exercises within a routine, and assignment of routines to users.
 - Workout sessions with weight, repetitions, RIR (repetitions in reserve) or RPE, and failure per set. Each set keeps the scale it was written in; the value is stored as RIR (RPE = 10 - RIR).
@@ -170,11 +171,13 @@ Base path: `/api/v1`. Routes marked with **A** require the `admin` role.
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/exercise/create` | **A** |
-| `GET` | `/exercise/getAll` | Filters: `name`, `muscleGroup` |
+| `POST` | `/exercise/create` | An admin adds to the catalog; a member makes one only they see. `409` if they already see one with that name (any language, case and accents ignored) |
+| `GET` | `/exercise/getAll` | Filters: `name` (every word, in English or Spanish, accents ignored), `muscleGroup`, `mine=true` (only your own). `order`: `0` newest first, `1` oldest first, `2` by name |
 | `GET` | `/exercise/getById/{id}` | |
 | `GET` | `/exercise/onerm/{exerciseId}` | Estimated one-repetition maximum and the set it comes from. Optional: `userId` |
-| `PATCH` | `/exercise/update/{id}` | **A** |
+| `PATCH` | `/exercise/update/{id}` | Admins change any exercise; members their own |
+
+Exercises come in the language of `Accept-Language` (`es` or English). A translated one also carries `originalName`, its English name. The catalog is stored in English; the Spanish lives in `exercise_translation`, keyed by the English name, so it finds the catalog wherever it was loaded from.
 
 ### Routines
 

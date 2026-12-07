@@ -11,8 +11,12 @@ type (
 		Description       string          `json:"description" db:"description"`
 		ExecutionTip      string          `json:"executionTip" db:"execution_tip"`
 		TargetMuscleGroup MuscleGroupEnum `json:"muscleGroup" db:"target_muscle_group"`
-		CreatedAt         time.Time       `json:"createdAt" db:"created_at"`
-		UpdatedAt         time.Time       `json:"updatedAt" db:"updated_at"`
+		// OwnerId is the member who made the exercise for themselves; nil for the shared catalog.
+		OwnerId *int `json:"ownerId" db:"owner_id"`
+		// OriginalName is the English name of a translated catalog exercise, to search by either.
+		OriginalName *string   `json:"originalName,omitempty" db:"original_name"`
+		CreatedAt    time.Time `json:"createdAt" db:"created_at"`
+		UpdatedAt    time.Time `json:"updatedAt" db:"updated_at"`
 	}
 
 	// OneRepMax is an estimate of the most weight that could be lifted once,
@@ -27,6 +31,16 @@ type (
 	Filters struct {
 		Name        string
 		MuscleGroup string
-		Order       int
+		// Order: 0 newest first, 1 oldest first, 2 by name.
+		Order int
+		// Mine leaves out the catalog: only the viewer's own exercises.
+		Mine bool
+	}
+
+	// Viewer is who reads, and in which language ("en" or "es").
+	Viewer struct {
+		UserID int
+		Admin  bool
+		Lang   string
 	}
 )

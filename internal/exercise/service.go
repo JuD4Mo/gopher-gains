@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/JuD4Mo/gopher-gains/internal/auth"
 	"github.com/JuD4Mo/gopher-gains/internal/errs"
@@ -19,8 +20,21 @@ func NewService(repo Repository) Service {
 	}
 }
 
+// CreateExercise adds to the catalog when an admin makes it; anyone else
+// makes it for themselves, seen by nobody else.
 func (s *service) CreateExercise(ctx context.Context, createExerciseDto *CreateExerciseDto) (*Exercise, error) {
-	exercise, err := s.repo.Create(ctx, createExerciseDto)
+	v := viewer(ctx)
+	createExerciseDto.Name = strings.TrimSpace(createExerciseDto.Name)
+	if err := s.checkName(ctx, createExerciseDto.Name, 0, v); err != nil {
+		return nil, err
+	}
+
+	var ownerId *int
+	if !v.Admin {
+		ownerId = &v.UserID
+	}
+
+	exercise, err := s.repo.Create(ctx, createExerciseDto, ownerId)
 	if err != nil {
 		return nil, err
 	}
@@ -29,7 +43,7 @@ func (s *service) CreateExercise(ctx context.Context, createExerciseDto *CreateE
 }
 
 func (s *service) GetAllExercises(ctx context.Context, filters Filters, limit, offset int) ([]Exercise, error) {
-	exercises, err := s.repo.GetAll(ctx, filters, limit, offset)
+	exercises, err := s.repo.GetAll(ctx, filters, viewer(ctx), limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +52,7 @@ func (s *service) GetAllExercises(ctx context.Context, filters Filters, limit, o
 }
 
 func (s *service) Count(ctx context.Context, filters Filters) (int, error) {
-	numExercises, err := s.repo.Count(ctx, filters)
+	numExercises, err := s.repo.Count(ctx, filters, viewer(ctx))
 	if err != nil {
 		return 0, err
 	}
@@ -47,7 +61,7 @@ func (s *service) Count(ctx context.Context, filters Filters) (int, error) {
 }
 
 func (s *service) GetExerciseById(ctx context.Context, id int) (*Exercise, error) {
-	exercise, err := s.repo.GetById(ctx, id)
+	exercise, err := s.repo.GetById(ctx, id, viewer(ctx))
 	if err != nil {
 		if errors.Is(err, errs.ErrNotFound) {
 			return nil, errs.NewNotFoundError(
@@ -86,11 +100,28 @@ func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*
 	return oneRM, nil
 }
 
+// UpdateExercise lets admins change any exercise, and members their own.
 func (s *service) UpdateExercise(ctx context.Context, id int, updateExerciseDto *UpdateExerciseDto) (*Exercise, error) {
-	//check if the exercise exists
-	_, err := s.GetExerciseById(ctx, id)
+	current, err := s.GetExerciseById(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+
+	v := viewer(ctx)
+	if current.OwnerId == nil && !v.Admin || current.OwnerId != nil && !auth.From(ctx).CanAccess(*current.OwnerId) {
+		return nil, auth.ErrForbidden()
+	}
+
+	if updateExerciseDto.Name != nil {
+		name := strings.TrimSpace(*updateExerciseDto.Name)
+		updateExerciseDto.Name = &name
+		// Same name as another exercise its owner sees.
+		if current.OwnerId != nil {
+			v.UserID = *current.OwnerId
+		}
+		if err := s.checkName(ctx, name, id, v); err != nil {
+			return nil, err
+		}
 	}
 
 	exercise, err := s.repo.Update(ctx, id, updateExerciseDto)
@@ -99,4 +130,15 @@ func (s *service) UpdateExercise(ctx context.Context, id int, updateExerciseDto 
 	}
 
 	return exercise, nil
+}
+
+func (s *service) checkName(ctx context.Context, name string, except int, v Viewer) error {
+	taken, err := s.repo.NameTaken(ctx, name, except, v)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return errs.NewConflictError("There is already an exercise with this name", true)
+	}
+	return nil
 }

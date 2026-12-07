@@ -42,14 +42,14 @@ const upsertSession = `
 `
 
 // Set upsert, under the same rules. The set only lands in a session of the
-// caller, for an exercise that exists.
+// caller, for an exercise the caller can see (the catalog or their own).
 const upsertSet = `
 	INSERT INTO exercise_set (client_id, wsession_id, exercise_id, step_number, weight, repetitions, rir, to_failure, effort_scale, created_at, updated_at)
 	SELECT @clientId::uuid, ws.id, @exerciseId::int, @stepNumber::int, @weight::numeric, @repetitions::int, @rir::numeric, @toFailure::boolean, @effortScale::text,
 		LEAST(@createdAt::timestamptz, CURRENT_TIMESTAMP), LEAST(@updatedAt::timestamptz, CURRENT_TIMESTAMP)
 	FROM workout_session ws
 	WHERE ws.client_id = @sessionClientId::uuid AND ws.user_id = @userId::int
-		AND EXISTS (SELECT 1 FROM exercise WHERE id = @exerciseId::int)
+		AND EXISTS (SELECT 1 FROM exercise WHERE id = @exerciseId::int AND (owner_id IS NULL OR owner_id = @userId::int))
 		AND NOT EXISTS (SELECT 1 FROM sync_tombstone WHERE client_id = @clientId::uuid)
 	ON CONFLICT (client_id) DO UPDATE SET
 		exercise_id = EXCLUDED.exercise_id,

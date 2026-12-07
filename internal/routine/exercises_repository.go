@@ -38,11 +38,11 @@ func (r *exercisesRepo) Create(ctx context.Context, createDto *CreateRoutineExer
 			exercise_id,
 			step_number
 		)
-		VALUES (
-			@routineId,
-			@exerciseId,
-			@stepNumber
-		)
+		-- Only an exercise the routine's owner can see: the catalog or their own.
+		SELECT r.id, e.id, @stepNumber
+		FROM exercise e
+		JOIN routine r ON r.id = @routineId
+		WHERE e.id = @exerciseId AND (e.owner_id IS NULL OR e.owner_id = r.owner_id)
 		RETURNING *
 	`
 
@@ -59,6 +59,9 @@ func (r *exercisesRepo) Create(ctx context.Context, createDto *CreateRoutineExer
 	if err != nil {
 		if isDuplicateStep(err) {
 			return nil, errDuplicateStep
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errs.NewNotFoundError(fmt.Sprintf("exercise with id: %d not found", createDto.ExerciseId), true, nil)
 		}
 		return nil, fmt.Errorf("error collecting row from routine_exercise: %w", err)
 	}

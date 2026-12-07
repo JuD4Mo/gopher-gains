@@ -21,22 +21,69 @@ func NewRepository(pool *pgxpool.Pool) Repository {
 	}
 }
 
-func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto) (*Exercise, error) {
+// An exercise as the viewer reads it: catalog exercises in the viewer's
+// language when there is a translation, their own exercises as they wrote them.
+const selectExercise = `
+	SELECT e.id, COALESCE(t.name, e.name) AS name, COALESCE(t.description, e.description) AS description,
+		e.execution_tip, e.target_muscle_group, e.owner_id, e.created_at, e.updated_at,
+		CASE WHEN t.name IS NOT NULL THEN e.name END AS original_name
+	FROM exercise e
+	LEFT JOIN exercise_translation t ON e.owner_id IS NULL AND t.source_name = e.name AND t.lang = @lang`
 
+// fold lowercases and drops Spanish accents, so "biceps" finds "Bíceps".
+func fold(sql string) string {
+	return "translate(lower(" + sql + "), 'áéíóúüñ', 'aeiouun')"
+}
+
+// like escapes the characters LIKE treats as wildcards.
+func like(word string) string {
+	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(word) + "%"
+}
+
+// where limits a list to what the viewer may see (the catalog and their own
+// exercises; only their own with Mine) and to the filters. Each word of the
+// name must be in the English name or in the translation, in any order:
+// "press bench" finds "Barbell bench press".
+func where(filters Filters, v Viewer, args pgx.NamedArgs) string {
+	args["lang"] = v.Lang
+	args["viewer"] = v.UserID
+	conditions := []string{"(e.owner_id IS NULL OR e.owner_id = @viewer)"}
+	if filters.Mine {
+		conditions[0] = "e.owner_id = @viewer"
+	}
+
+	for i, word := range strings.Fields(filters.Name) {
+		key := fmt.Sprintf("word%d", i)
+		args[key] = like(word)
+		conditions = append(conditions, fmt.Sprintf("(%s LIKE %s OR %s LIKE %s)",
+			fold("e.name"), fold("@"+key), fold("COALESCE(t.name, '')"), fold("@"+key)))
+	}
+
+	if filters.MuscleGroup != "" {
+		conditions = append(conditions, `e.target_muscle_group = @muscleGroup`)
+		args["muscleGroup"] = filters.MuscleGroup
+	}
+
+	return " WHERE " + strings.Join(conditions, " AND ")
+}
+
+func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto, ownerId *int) (*Exercise, error) {
 	stmt := `
 		INSERT INTO exercise (
 			name,
 			target_muscle_group,
 			description,
-			execution_tip
+			execution_tip,
+			owner_id
 		)
 		VALUES (
 			@name,
 			@muscleGroup,
 			@description,
-			@executionTip
+			@executionTip,
+			@ownerId
 		)
-		RETURNING *
+		RETURNING *, NULL::text AS original_name
 	`
 
 	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
@@ -44,6 +91,7 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto)
 		"description":  createExerciseDto.Description,
 		"executionTip": createExerciseDto.ExecutionTip,
 		"muscleGroup":  createExerciseDto.TargetMuscleGroup,
+		"ownerId":      ownerId,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error inserting exercise: %w", err)
@@ -57,31 +105,17 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto)
 	return &exercise, nil
 }
 
-func (r *repo) GetAll(ctx context.Context, filters Filters, limit, offset int) ([]Exercise, error) {
+func (r *repo) GetAll(ctx context.Context, filters Filters, v Viewer, limit, offset int) ([]Exercise, error) {
 	args := pgx.NamedArgs{}
-	conditions := []string{}
-
-	if filters.Name != "" {
-		conditions = append(conditions, `name ILIKE @name`)
-		args["name"] = "%" + filters.Name + "%"
-	}
-
-	if filters.MuscleGroup != "" {
-		conditions = append(conditions, `target_muscle_group = @muscleGroup`)
-		args["muscleGroup"] = filters.MuscleGroup
-	}
-
-	stmt := `SELECT * FROM exercise`
-
-	if len(conditions) > 0 {
-		stmt += ` WHERE ` + strings.Join(conditions, " AND ")
-	}
+	stmt := selectExercise + where(filters, v, args)
 
 	switch filters.Order {
 	case 1:
-		stmt += " ORDER BY created_at ASC"
+		stmt += " ORDER BY e.created_at ASC, e.id ASC"
 	case 0:
-		stmt += " ORDER BY created_at DESC"
+		stmt += " ORDER BY e.created_at DESC, e.id DESC"
+	case 2:
+		stmt += " ORDER BY name ASC"
 	default:
 		return nil, fmt.Errorf("order type unrecognized")
 	}
@@ -103,18 +137,16 @@ func (r *repo) GetAll(ctx context.Context, filters Filters, limit, offset int) (
 	return exercises, nil
 }
 
-func (r *repo) GetById(ctx context.Context, id int) (*Exercise, error) {
-	stmt := `
-		SELECT * FROM exercise
-		WHERE id = @id
-	`
-	var exercise Exercise
-	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{"id": id})
+// GetById finds an exercise the viewer may see. Admins see every exercise,
+// so a member's own exercise shows by name in the sets they review.
+func (r *repo) GetById(ctx context.Context, id int, v Viewer) (*Exercise, error) {
+	stmt := selectExercise + ` WHERE e.id = @id AND (@admin OR e.owner_id IS NULL OR e.owner_id = @viewer)`
+	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{"id": id, "lang": v.Lang, "viewer": v.UserID, "admin": v.Admin})
 	if err != nil {
 		return nil, fmt.Errorf("error executing GetById query: %w", err)
 	}
 
-	exercise, err = pgx.CollectOneRow(rows, pgx.RowToStructByName[Exercise])
+	exercise, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Exercise])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("%w", errs.ErrNotFound)
@@ -125,12 +157,27 @@ func (r *repo) GetById(ctx context.Context, id int) (*Exercise, error) {
 	return &exercise, nil
 }
 
+// NameTaken tells if the viewer already sees an exercise called name, in
+// English or in their language, ignoring case and accents. except is an id
+// to leave out, the exercise being renamed.
+func (r *repo) NameTaken(ctx context.Context, name string, except int, v Viewer) (bool, error) {
+	stmt := `SELECT EXISTS (` + selectExercise + `
+		WHERE (e.owner_id IS NULL OR e.owner_id = @viewer) AND e.id <> @except
+			AND (` + fold("e.name") + ` = ` + fold("@name") + ` OR ` + fold("COALESCE(t.name, '')") + ` = ` + fold("@name") + `))`
+	var taken bool
+	err := r.pool.QueryRow(ctx, stmt, pgx.NamedArgs{"name": strings.TrimSpace(name), "except": except, "lang": v.Lang, "viewer": v.UserID}).Scan(&taken)
+	if err != nil {
+		return false, fmt.Errorf("error checking exercise name: %w", err)
+	}
+	return taken, nil
+}
+
 func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExerciseDto) (*Exercise, error) {
 	stmt := `
 		UPDATE exercise
 		SET 
 	`
-	columns := []string{}
+	columns := []string{"updated_at=CURRENT_TIMESTAMP"}
 	args := pgx.NamedArgs{}
 
 	if updateExerciseDto.Name != nil {
@@ -154,7 +201,7 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 	}
 
 	stmt += strings.Join(columns, ",")
-	stmt += " WHERE id=@id RETURNING *"
+	stmt += " WHERE id=@id RETURNING *, NULL::text AS original_name"
 	args["id"] = id
 
 	rows, err := r.pool.Query(ctx, stmt, args)
@@ -216,25 +263,9 @@ func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*One
 	return &best, nil
 }
 
-func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
+func (r *repo) Count(ctx context.Context, filters Filters, v Viewer) (int, error) {
 	args := pgx.NamedArgs{}
-	conditions := []string{}
-
-	if filters.Name != "" {
-		conditions = append(conditions, `name ILIKE @name`)
-		args["name"] = "%" + filters.Name + "%"
-	}
-
-	if filters.MuscleGroup != "" {
-		conditions = append(conditions, `target_muscle_group = @muscleGroup`)
-		args["muscleGroup"] = filters.MuscleGroup
-	}
-
-	stmt := `SELECT COUNT(*) FROM exercise`
-
-	if len(conditions) > 0 {
-		stmt += ` WHERE ` + strings.Join(conditions, " AND ")
-	}
+	stmt := `SELECT COUNT(*) FROM (` + selectExercise + where(filters, v, args) + `) x`
 
 	var count int
 	err := r.pool.QueryRow(ctx, stmt, args).Scan(&count)

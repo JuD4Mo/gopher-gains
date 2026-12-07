@@ -58,11 +58,13 @@ func NewRouter(s *server.Server, controllers Controllers, authMw *auth.Middlewar
 
 func exerciseRoutes(ctrl *exercise.Controller) chi.Router {
 	r := chi.NewRouter()
-	r.With(auth.RequireAdmin).Post("/create", ctrl.Create)
+	r.Use(exercise.Lang)
+	// Admins write the catalog; members make exercises of their own (see the service).
+	r.Post("/create", ctrl.Create)
 	r.Get("/getAll", ctrl.GetAll)
 	r.Get("/getById/{id}", ctrl.GetById)
 	r.Get("/onerm/{exerciseId}", ctrl.GetExercise1RM)
-	r.With(auth.RequireAdmin).Patch("/update/{id}", ctrl.Update)
+	r.Patch("/update/{id}", ctrl.Update)
 	return r
 }
 

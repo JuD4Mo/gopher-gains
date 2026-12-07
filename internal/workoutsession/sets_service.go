@@ -28,6 +28,10 @@ func (s *setsService) CreateSet(ctx context.Context, createDto *CreateExerciseSe
 	if err := s.checkOpen(ctx, createDto.WsessionId); err != nil {
 		return nil, err
 	}
+	// Someone else's own exercise is not found.
+	if _, err := s.exerciseService.GetExerciseById(ctx, createDto.ExerciseId); err != nil {
+		return nil, err
+	}
 
 	if createDto.EffortScale == "" {
 		createDto.EffortScale = "rir"

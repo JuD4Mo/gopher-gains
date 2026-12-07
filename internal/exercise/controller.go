@@ -53,11 +53,13 @@ func (c *Controller) Create(w http.ResponseWriter, r *http.Request) {
 func (c *Controller) GetAll(w http.ResponseWriter, r *http.Request) {
 	queryParams := r.URL.Query()
 	order, _ := strconv.Atoi(queryParams.Get("order"))
+	mine, _ := strconv.ParseBool(queryParams.Get("mine"))
 
 	filters := Filters{
 		Name:        queryParams.Get("name"),
 		MuscleGroup: queryParams.Get("muscleGroup"),
 		Order:       order,
+		Mine:        mine,
 	}
 
 	limit, _ := strconv.Atoi(queryParams.Get("limit"))
