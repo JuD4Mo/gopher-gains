@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"github.com/JuD4Mo/gopher-gains/internal/response"
 	"github.com/JuD4Mo/gopher-gains/internal/server"
 	"github.com/JuD4Mo/gopher-gains/pkg/meta"
@@ -137,8 +138,13 @@ func (c *Controller) GetExercise1RM(w http.ResponseWriter, r *http.Request) {
 	parsedId, _ := strconv.Atoi(exerciseId)
 
 	userId, _ := strconv.Atoi(r.URL.Query().Get("userId"))
+	side := r.URL.Query().Get("side")
+	if side != "" && side != "left" && side != "right" {
+		response.Error(w, errs.NewBadRequestError("side must be left or right", true, nil, nil))
+		return
+	}
 
-	oneRM, err := c.service.GetExercise1RM(r.Context(), userId, parsedId)
+	oneRM, err := c.service.GetExercise1RM(r.Context(), userId, parsedId, side)
 	if err != nil {
 		response.Error(w, err)
 		return
@@ -148,4 +154,36 @@ func (c *Controller) GetExercise1RM(w http.ResponseWriter, r *http.Request) {
 		Status: http.StatusOK,
 		Data:   oneRM,
 	})
+}
+
+// SetUnilateral saves whether the viewer logs the exercise by side.
+func (c *Controller) SetUnilateral(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+
+	var dto UnilateralDto
+	if err := validation.BindAndValidate(r, &dto); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	exercise, err := c.service.SetUnilateral(r.Context(), id, dto.Unilateral)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, &response.Body{Status: http.StatusOK, Data: exercise})
+}
+
+// ResetUnilateral drops the viewer's own choice for a catalog exercise.
+func (c *Controller) ResetUnilateral(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+
+	exercise, err := c.service.SetUnilateral(r.Context(), id, nil)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, &response.Body{Status: http.StatusOK, Data: exercise})
 }

@@ -13,11 +13,13 @@ type (
 		Rir         float64 `json:"rir" db:"rir"`
 		ToFailure   bool    `json:"toFailure" db:"to_failure"`
 		// "rir" or "rpe": how the effort was written. Rir holds the value either way.
-		EffortScale string    `json:"effortScale" db:"effort_scale"`
-		CreatedAt   time.Time `json:"createdAt" db:"created_at"`
-		ClientId    string    `json:"clientId" db:"client_id"`
-		UpdatedAt   time.Time `json:"updatedAt" db:"updated_at"`
-		SyncSeq     int64     `json:"-" db:"sync_seq"`
+		EffortScale string `json:"effortScale" db:"effort_scale"`
+		// "left" or "right" for a unilateral exercise logged by side; nil otherwise.
+		Side      *string   `json:"side" db:"side"`
+		CreatedAt time.Time `json:"createdAt" db:"created_at"`
+		ClientId  string    `json:"clientId" db:"client_id"`
+		UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
+		SyncSeq   int64     `json:"-" db:"sync_seq"`
 	}
 
 	SetFilters struct {

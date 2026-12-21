@@ -117,7 +117,7 @@ func (s *setsService) UpdateSet(ctx context.Context, id int, updateDto *UpdateEx
 	return updated, nil
 }
 
-func (s *setsService) GetSetProgress(ctx context.Context, userId int, exerciseId int, step int, specificDate string) (*SetProgressResponseDto, error) {
+func (s *setsService) GetSetProgress(ctx context.Context, userId int, exerciseId int, step int, side string, specificDate string) (*SetProgressResponseDto, error) {
 	//validate exercise
 	_, err := s.exerciseService.GetExerciseById(ctx, exerciseId)
 	if err != nil {
@@ -126,7 +126,7 @@ func (s *setsService) GetSetProgress(ctx context.Context, userId int, exerciseId
 
 	userId = auth.From(ctx).TargetUser(userId)
 
-	progress, err := s.repo.GetSetProgress(ctx, userId, exerciseId, step, specificDate)
+	progress, err := s.repo.GetSetProgress(ctx, userId, exerciseId, step, side, specificDate)
 	if err != nil {
 		return nil, err
 	}

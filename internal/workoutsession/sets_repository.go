@@ -31,7 +31,8 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			repetitions,
 			rir,
 			to_failure,
-			effort_scale
+			effort_scale,
+			side
 		)
 		VALUES (
 			@wsessionId,
@@ -41,7 +42,8 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			@repetitions,
 			@rir,
 			@toFailure,
-			@effortScale
+			@effortScale,
+			NULLIF(@side, '')
 		)
 		RETURNING *
 	`
@@ -54,6 +56,7 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 		"repetitions": createDto.Repetitions,
 		"toFailure":   createDto.ToFailure,
 		"effortScale": createDto.EffortScale,
+		"side":        createDto.Side,
 	}
 
 	if createDto.Rir != nil {
@@ -203,7 +206,7 @@ func (r *setsRepo) Update(ctx context.Context, id int, updateDto *UpdateExercise
 	return &updatedSet, nil
 }
 
-func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId int, step int, specificDate string) (*SetProgressResponseDto, error) {
+func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId int, step int, side string, specificDate string) (*SetProgressResponseDto, error) {
 	stmt := `
 		WITH exercise_progress AS (
 				SELECT
@@ -218,6 +221,7 @@ func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId in
 				WHERE e.id = @exerciseId
 					AND ws.user_id = @userId
 					AND es.step_number = @step
+					AND es.side IS NOT DISTINCT FROM NULLIF(@side, '')
 				order by ws.start_time desc
 		)
 		SELECT
@@ -241,6 +245,7 @@ func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId in
 		"userId":       userId,
 		"exerciseId":   exerciseId,
 		"step":         step,
+		"side":         side,
 		"specificDate": specificDate,
 	})
 	if err != nil {

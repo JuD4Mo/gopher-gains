@@ -22,6 +22,7 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 
 - Exercise catalog organized by muscle group, in English and Spanish (names and descriptions; execution tips are English only for now).
 - Exercises of your own: a member can add one the catalog lacks. Only its owner sees it.
+- Unilateral exercises: their sets are logged per side (left and right). A member can mark a catalog exercise as unilateral for themselves only.
 - Default routines, managed by administrators, and custom routines owned by each user.
 - Ordered exercises within a routine, and assignment of routines to users.
 - Workout sessions with weight, repetitions, RIR (repetitions in reserve) or RPE, and failure per set. Each set keeps the scale it was written in; the value is stored as RIR (RPE = 10 - RIR).
@@ -174,10 +175,20 @@ Base path: `/api/v1`. Routes marked with **A** require the `admin` role.
 | `POST` | `/exercise/create` | An admin adds to the catalog; a member makes one only they see. `409` if they already see one with that name (any language, case and accents ignored) |
 | `GET` | `/exercise/getAll` | Filters: `name` (every word, in English or Spanish, accents ignored), `muscleGroup`, `mine=true` (only your own). `order`: `0` newest first, `1` oldest first, `2` by name |
 | `GET` | `/exercise/getById/{id}` | |
-| `GET` | `/exercise/onerm/{exerciseId}` | Estimated one-repetition maximum and the set it comes from. Optional: `userId` |
+| `GET` | `/exercise/onerm/{exerciseId}` | Estimated one-repetition maximum and the set it comes from. Optional: `userId`, `side` (`left` or `right`; all sets when left out) |
 | `PATCH` | `/exercise/update/{id}` | Admins change any exercise; members their own |
+| `PUT` | `/exercise/unilateral/{id}` | Body `{"unilateral": bool}`. On a catalog exercise it saves the caller's own choice, for them only; on their own exercise it changes the exercise |
+| `DELETE` | `/exercise/unilateral/{id}` | Drops the caller's own choice for a catalog exercise: back to the catalog's value |
 
 Exercises come in the language of `Accept-Language` (`es` or English). A translated one also carries `originalName`, its English name. The catalog is stored in English; the Spanish lives in `exercise_translation`, keyed by the English name, so it finds the catalog wherever it was loaded from.
+
+Every exercise carries `unilateral`: whether its sets are logged per side, as the caller sees it (their own choice for a catalog exercise if they made one, else the catalog's). Migration 010 marks the catalog by its English names; a database whose catalog is loaded later needs the same update run again:
+
+```sql
+UPDATE exercise SET unilateral = TRUE
+WHERE owner_id IS NULL
+  AND name ~* '\m(one|single)[- ](arm|leg|hand)\M|unilateral|\mpistol\M';
+```
 
 ### Routines
 
@@ -204,10 +215,10 @@ Exercises come in the language of `Accept-Language` (`es` or English). A transla
 | `GET` | `/sessions/getById/{id}` | |
 | `PATCH` | `/sessions/update/{id}` | |
 | `DELETE` | `/sessions/delete/{id}` | |
-| `POST` | `/sets/create` | Only while the session is open |
+| `POST` | `/sets/create` | Only while the session is open. Optional `side`: `left` or `right`, for an exercise logged by side; it cannot be changed later |
 | `GET` | `/sets/getAll` | Filters: `userId`, `wsessionId`, `exerciseId` |
 | `GET` | `/sets/getById/{id}` | |
-| `GET` | `/sets/progress` | Parameters: `userId`, `exerciseId`, `step`, `specificDate` |
+| `GET` | `/sets/progress` | Parameters: `userId`, `exerciseId`, `step`, `specificDate`; optional `side` (compares sets of the same side) |
 | `PATCH` | `/sets/update/{id}` | Only while the session is open |
 | `DELETE` | `/sets/delete/{id}` | Only while the session is open |
 
@@ -217,7 +228,7 @@ For a device that works without internet. Both act on the caller's own sessions 
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/sync/push` | Body: `sessions`, `sets` and `deletes`, each identified by a `clientId` (UUID) the device made up. Sets point to their session by `sessionClientId`. Returns how many were taken and skipped |
+| `POST` | `/sync/push` | Body: `sessions`, `sets` and `deletes`, each identified by a `clientId` (UUID) the device made up. Sets point to their session by `sessionClientId` and may carry a `side`. Returns how many were taken and skipped |
 | `GET` | `/sync/pull` | Everything changed after `since`, the `cursor` of the previous pull (start with `0`): sessions, sets and deletions |
 
 Rules:

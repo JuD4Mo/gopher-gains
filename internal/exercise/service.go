@@ -76,7 +76,7 @@ func (s *service) GetExerciseById(ctx context.Context, id int) (*Exercise, error
 	return exercise, nil
 }
 
-func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*OneRepMax, error) {
+func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int, side string) (*OneRepMax, error) {
 	//check if the exercise exists
 	_, err := s.GetExerciseById(ctx, exerciseId)
 	if err != nil {
@@ -85,7 +85,7 @@ func (s *service) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*
 
 	userId = auth.From(ctx).TargetUser(userId)
 
-	oneRM, err := s.repo.GetExercise1RM(ctx, userId, exerciseId)
+	oneRM, err := s.repo.GetExercise1RM(ctx, userId, exerciseId, side)
 	if err != nil {
 		if errors.Is(err, errs.ErrNotFound) {
 			return nil, errs.NewNotFoundError(
@@ -130,6 +130,34 @@ func (s *service) UpdateExercise(ctx context.Context, id int, updateExerciseDto 
 	}
 
 	return exercise, nil
+}
+
+// SetUnilateral saves whether the viewer logs an exercise by side. On a
+// catalog exercise it is the viewer's own choice (nil goes back to the
+// catalog's); on their own exercise it changes the exercise.
+func (s *service) SetUnilateral(ctx context.Context, id int, unilateral *bool) (*Exercise, error) {
+	current, err := s.GetExerciseById(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if current.OwnerId == nil {
+		if err := s.repo.SetPreference(ctx, viewer(ctx).UserID, id, unilateral); err != nil {
+			return nil, err
+		}
+		return s.GetExerciseById(ctx, id)
+	}
+
+	if !auth.From(ctx).CanAccess(*current.OwnerId) {
+		return nil, auth.ErrForbidden()
+	}
+	if unilateral == nil {
+		return nil, errs.NewBadRequestError("Only catalog exercises have a personal choice to reset", true, nil, nil)
+	}
+	if _, err := s.repo.Update(ctx, id, &UpdateExerciseDto{Unilateral: unilateral}); err != nil {
+		return nil, err
+	}
+	return s.GetExerciseById(ctx, id)
 }
 
 func (s *service) checkName(ctx context.Context, name string, except int, v Viewer) error {

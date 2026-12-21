@@ -14,9 +14,12 @@ type (
 		// OwnerId is the member who made the exercise for themselves; nil for the shared catalog.
 		OwnerId *int `json:"ownerId" db:"owner_id"`
 		// OriginalName is the English name of a translated catalog exercise, to search by either.
-		OriginalName *string   `json:"originalName,omitempty" db:"original_name"`
-		CreatedAt    time.Time `json:"createdAt" db:"created_at"`
-		UpdatedAt    time.Time `json:"updatedAt" db:"updated_at"`
+		OriginalName *string `json:"originalName,omitempty" db:"original_name"`
+		// Unilateral: its sets are logged per side. For a catalog exercise it is
+		// the viewer's own choice when they made one, else the catalog's.
+		Unilateral bool      `json:"unilateral" db:"unilateral"`
+		CreatedAt  time.Time `json:"createdAt" db:"created_at"`
+		UpdatedAt  time.Time `json:"updatedAt" db:"updated_at"`
 	}
 
 	// OneRepMax is an estimate of the most weight that could be lifted once,

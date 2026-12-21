@@ -65,6 +65,8 @@ func exerciseRoutes(ctrl *exercise.Controller) chi.Router {
 	r.Get("/getById/{id}", ctrl.GetById)
 	r.Get("/onerm/{exerciseId}", ctrl.GetExercise1RM)
 	r.Patch("/update/{id}", ctrl.Update)
+	r.Put("/unilateral/{id}", ctrl.SetUnilateral)
+	r.Delete("/unilateral/{id}", ctrl.ResetUnilateral)
 	return r
 }
 

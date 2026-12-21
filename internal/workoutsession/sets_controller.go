@@ -1,6 +1,7 @@
 package workoutsession
 
 import (
+	"github.com/JuD4Mo/gopher-gains/internal/errs"
 	"net/http"
 	"strconv"
 
@@ -138,8 +139,13 @@ func (c *SetsController) GetProgressSet(w http.ResponseWriter, r *http.Request) 
 	exerciseId, _ := strconv.Atoi(queryParams.Get("exerciseId"))
 	step, _ := strconv.Atoi(queryParams.Get("step"))
 	sdate := queryParams.Get("specificDate")
+	side := queryParams.Get("side")
+	if side != "" && side != "left" && side != "right" {
+		response.Error(w, errs.NewBadRequestError("side must be left or right", true, nil, nil))
+		return
+	}
 
-	progress, err := c.service.GetSetProgress(r.Context(), userId, exerciseId, step, sdate)
+	progress, err := c.service.GetSetProgress(r.Context(), userId, exerciseId, step, side, sdate)
 	if err != nil {
 		response.Error(w, err)
 		return

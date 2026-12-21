@@ -20,6 +20,9 @@ type (
 		ToFailure bool `json:"toFailure"`
 		// "rir" (the default) or "rpe": how the effort was written.
 		EffortScale string `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
+		// "left" or "right" when the exercise is logged by side. It cannot change
+		// later: a set on the wrong side is deleted and logged again.
+		Side string `json:"side" validate:"omitempty,oneof=left right"`
 	}
 
 	UpdateExerciseSetDto struct {

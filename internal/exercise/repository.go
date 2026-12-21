@@ -26,9 +26,11 @@ func NewRepository(pool *pgxpool.Pool) Repository {
 const selectExercise = `
 	SELECT e.id, COALESCE(t.name, e.name) AS name, COALESCE(t.description, e.description) AS description,
 		e.execution_tip, e.target_muscle_group, e.owner_id, e.created_at, e.updated_at,
-		CASE WHEN t.name IS NOT NULL THEN e.name END AS original_name
+		CASE WHEN t.name IS NOT NULL THEN e.name END AS original_name,
+		COALESCE(p.unilateral, e.unilateral) AS unilateral
 	FROM exercise e
-	LEFT JOIN exercise_translation t ON e.owner_id IS NULL AND t.source_name = e.name AND t.lang = @lang`
+	LEFT JOIN exercise_translation t ON e.owner_id IS NULL AND t.source_name = e.name AND t.lang = @lang
+	LEFT JOIN exercise_preference p ON p.exercise_id = e.id AND p.user_id = @viewer`
 
 // fold lowercases and drops Spanish accents, so "biceps" finds "Bíceps".
 func fold(sql string) string {
@@ -74,14 +76,16 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 			target_muscle_group,
 			description,
 			execution_tip,
-			owner_id
+			owner_id,
+			unilateral
 		)
 		VALUES (
 			@name,
 			@muscleGroup,
 			@description,
 			@executionTip,
-			@ownerId
+			@ownerId,
+			@unilateral
 		)
 		RETURNING *, NULL::text AS original_name
 	`
@@ -92,6 +96,7 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 		"executionTip": createExerciseDto.ExecutionTip,
 		"muscleGroup":  createExerciseDto.TargetMuscleGroup,
 		"ownerId":      ownerId,
+		"unilateral":   createExerciseDto.Unilateral,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error inserting exercise: %w", err)
@@ -200,6 +205,11 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 		args["targetMuscleGroup"] = *updateExerciseDto.TargetMuscleGroup
 	}
 
+	if updateExerciseDto.Unilateral != nil {
+		columns = append(columns, "unilateral=@unilateral")
+		args["unilateral"] = *updateExerciseDto.Unilateral
+	}
+
 	stmt += strings.Join(columns, ",")
 	stmt += " WHERE id=@id RETURNING *, NULL::text AS original_name"
 	args["id"] = id
@@ -222,7 +232,7 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 // be today's strength, wide enough that one light day does not hide it.
 // Sets of more than 12 repetitions are left out, the formulas are not
 // reliable there.
-func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*OneRepMax, error) {
+func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int, side string) (*OneRepMax, error) {
 	stmt := `
 		WITH valid AS (
 			SELECT
@@ -237,6 +247,7 @@ func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*One
 				AND ws.user_id = @userId
 				AND es.repetitions BETWEEN 1 AND 12
 				AND es.weight > 0
+				AND (@side = '' OR es.side = @side)
 		)
 		SELECT round(one_rm, 1)::float8 AS one_rm, weight::float8 AS weight, repetitions, start_time AS date
 		FROM valid
@@ -247,6 +258,7 @@ func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int) (*One
 	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
 		"userId":     userId,
 		"exerciseId": exerciseId,
+		"side":       side,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error executing 1RM: %w", err)
@@ -274,4 +286,18 @@ func (r *repo) Count(ctx context.Context, filters Filters, v Viewer) (int, error
 	}
 
 	return count, nil
+}
+
+func (r *repo) SetPreference(ctx context.Context, userId, exerciseId int, unilateral *bool) error {
+	args := pgx.NamedArgs{"userId": userId, "exerciseId": exerciseId}
+	stmt := `DELETE FROM exercise_preference WHERE user_id = @userId AND exercise_id = @exerciseId`
+	if unilateral != nil {
+		args["unilateral"] = *unilateral
+		stmt = `INSERT INTO exercise_preference (user_id, exercise_id, unilateral) VALUES (@userId, @exerciseId, @unilateral)
+			ON CONFLICT (user_id, exercise_id) DO UPDATE SET unilateral = EXCLUDED.unilateral`
+	}
+	if _, err := r.pool.Exec(ctx, stmt, args); err != nil {
+		return fmt.Errorf("error saving exercise preference: %w", err)
+	}
+	return nil
 }
