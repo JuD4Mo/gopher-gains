@@ -104,3 +104,10 @@ func (s *service) Count(ctx context.Context, filters Filters) (int, error) {
 
 	return numRoutines, nil
 }
+
+func (s *service) DeleteRoutine(ctx context.Context, id int) error {
+	if _, err := s.GetEditableRoutine(ctx, id); err != nil {
+		return err
+	}
+	return s.repo.Delete(ctx, id)
+}

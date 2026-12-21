@@ -121,3 +121,14 @@ func (c *Controller) Update(w http.ResponseWriter, r *http.Request) {
 		Data:   updatedRoutine,
 	})
 }
+
+func (c *Controller) Delete(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+
+	if err := c.service.DeleteRoutine(r.Context(), id); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusNoContent, &response.Body{Status: http.StatusNoContent})
+}

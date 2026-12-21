@@ -3,6 +3,7 @@
 package syncing
 
 import (
+	"github.com/JuD4Mo/gopher-gains/internal/workoutsession"
 	"math"
 	"time"
 
@@ -18,6 +19,8 @@ type (
 		Status       string     `json:"status" validate:"required,oneof=in_progress finished"`
 		Observations *string    `json:"observations" validate:"omitempty,max=2000"`
 		RoutineId    *int       `json:"routineId" validate:"omitempty,min=1"`
+		// A note on each exercise trained, by exercise id.
+		ExerciseNotes workoutsession.ExerciseNotes `json:"exerciseNotes"`
 		// When the device made the change. The newer change wins.
 		UpdatedAt time.Time `json:"updatedAt" validate:"required"`
 	}
@@ -62,16 +65,17 @@ type (
 	}
 
 	PulledSession struct {
-		Id           int        `json:"id" db:"id"`
-		ClientId     string     `json:"clientId" db:"client_id"`
-		UserId       int        `json:"userId" db:"user_id"`
-		StartTime    time.Time  `json:"startTime" db:"start_time"`
-		EndTime      *time.Time `json:"endTime" db:"end_time"`
-		Status       string     `json:"status" db:"status"`
-		Observations *string    `json:"observations" db:"observations"`
-		RoutineId    *int       `json:"routineId" db:"routine_id"`
-		UpdatedAt    time.Time  `json:"updatedAt" db:"updated_at"`
-		Seq          int64      `json:"-" db:"sync_seq"`
+		Id            int                          `json:"id" db:"id"`
+		ClientId      string                       `json:"clientId" db:"client_id"`
+		UserId        int                          `json:"userId" db:"user_id"`
+		StartTime     time.Time                    `json:"startTime" db:"start_time"`
+		EndTime       *time.Time                   `json:"endTime" db:"end_time"`
+		Status        string                       `json:"status" db:"status"`
+		Observations  *string                      `json:"observations" db:"observations"`
+		RoutineId     *int                         `json:"routineId" db:"routine_id"`
+		ExerciseNotes workoutsession.ExerciseNotes `json:"exerciseNotes" db:"exercise_notes"`
+		UpdatedAt     time.Time                    `json:"updatedAt" db:"updated_at"`
+		Seq           int64                        `json:"-" db:"sync_seq"`
 	}
 
 	PulledSet struct {
@@ -109,6 +113,11 @@ type (
 )
 
 func (p *PushDto) Validate() error {
+	for _, s := range p.Sessions {
+		if err := workoutsession.ValidateExerciseNotes(s.ExerciseNotes); err != nil {
+			return err
+		}
+	}
 	for _, s := range p.Sets {
 		if s.Rir != nil && *s.Rir*2 != math.Trunc(*s.Rir*2) {
 			return validation.CustomValidationErrors{{Field: "sets.rir", Message: "must be in steps of 0.5"}}

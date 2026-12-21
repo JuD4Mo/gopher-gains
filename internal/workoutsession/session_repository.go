@@ -154,6 +154,11 @@ func (r *repo) Update(ctx context.Context, id int, updateDto *UpdateWorkoutSessi
 		args["observations"] = *updateDto.Observations
 	}
 
+	if updateDto.ExerciseNotes != nil {
+		columns = append(columns, "exercise_notes=@exerciseNotes::jsonb")
+		args["exerciseNotes"] = withoutEmpty(*updateDto.ExerciseNotes)
+	}
+
 	stmt += strings.Join(columns, ",")
 	stmt += " WHERE id=@id RETURNING *"
 	args["id"] = id

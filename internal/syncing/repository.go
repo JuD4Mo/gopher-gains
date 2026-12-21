@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/JuD4Mo/gopher-gains/internal/workoutsession"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,9 +27,9 @@ func NewRepository(pool *pgxpool.Pool) Repository {
 // someone else or was deleted. A device clock ahead of the server cannot
 // make its change win forever: updated_at is capped at now.
 const upsertSession = `
-	INSERT INTO workout_session (client_id, user_id, start_time, end_time, status, observations, routine_id, updated_at)
+	INSERT INTO workout_session (client_id, user_id, start_time, end_time, status, observations, routine_id, exercise_notes, updated_at)
 	SELECT @clientId::uuid, @userId::int, @startTime::timestamptz, @endTime::timestamptz, @status::session_status_enum, @observations::text,
-		(SELECT id FROM routine WHERE id = @routineId::int), LEAST(@updatedAt::timestamptz, CURRENT_TIMESTAMP)
+		(SELECT id FROM routine WHERE id = @routineId::int), @exerciseNotes::jsonb, LEAST(@updatedAt::timestamptz, CURRENT_TIMESTAMP)
 	WHERE NOT EXISTS (SELECT 1 FROM sync_tombstone WHERE client_id = @clientId::uuid)
 	ON CONFLICT (client_id) DO UPDATE SET
 		start_time = EXCLUDED.start_time,
@@ -36,6 +37,7 @@ const upsertSession = `
 		status = EXCLUDED.status,
 		observations = EXCLUDED.observations,
 		routine_id = EXCLUDED.routine_id,
+		exercise_notes = EXCLUDED.exercise_notes,
 		updated_at = EXCLUDED.updated_at
 	WHERE workout_session.user_id = EXCLUDED.user_id AND workout_session.updated_at <= EXCLUDED.updated_at
 	RETURNING id
@@ -87,7 +89,7 @@ func (r *repo) Push(ctx context.Context, userId int, dto *PushDto) (*PushResult,
 	for _, s := range dto.Sessions {
 		ok, err := written(upsertSession, pgx.NamedArgs{
 			"clientId": s.ClientId, "userId": userId, "startTime": s.StartTime, "endTime": s.EndTime,
-			"status": s.Status, "observations": s.Observations, "routineId": s.RoutineId, "updatedAt": s.UpdatedAt,
+			"status": s.Status, "observations": s.Observations, "routineId": s.RoutineId, "exerciseNotes": workoutsession.WithoutEmpty(s.ExerciseNotes), "updatedAt": s.UpdatedAt,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("error pushing session %s: %w", s.ClientId, err)
@@ -162,7 +164,7 @@ func (r *repo) Pull(ctx context.Context, userId int, since int64) (*PullResult, 
 	args := pgx.NamedArgs{"userId": userId, "since": since}
 
 	rows, err := tx.Query(ctx, `
-		SELECT id, client_id, user_id, start_time, end_time, status, observations, routine_id, updated_at, sync_seq
+		SELECT id, client_id, user_id, start_time, end_time, status, observations, routine_id, exercise_notes, updated_at, sync_seq
 		FROM workout_session WHERE user_id = @userId AND sync_seq > @since ORDER BY sync_seq`, args)
 	if err != nil {
 		return nil, fmt.Errorf("error pulling sessions: %w", err)

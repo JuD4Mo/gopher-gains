@@ -8,6 +8,7 @@ type Repository interface {
 	GetById(ctx context.Context, id, visibleTo int) (*Routine, error)
 	Update(ctx context.Context, id int, updateRoutineDto *UpdateRoutineDto) (*Routine, error)
 	Count(ctx context.Context, filters Filters) (int, error)
+	Delete(ctx context.Context, id int) error
 }
 
 type Service interface {
@@ -17,4 +18,7 @@ type Service interface {
 	GetEditableRoutine(ctx context.Context, id int) (*Routine, error)
 	UpdateRoutine(ctx context.Context, id int, updateRoutineDto *UpdateRoutineDto) (*Routine, error)
 	Count(ctx context.Context, filters Filters) (int, error)
+	// DeleteRoutine removes a routine the caller may edit. Sessions that followed
+	// it stay, without the routine.
+	DeleteRoutine(ctx context.Context, id int) error
 }

@@ -12,6 +12,8 @@ type (
 		Observations *string           `json:"observations" db:"observations"`
 		// The routine this session follows, if any.
 		RoutineId *int `json:"routineId" db:"routine_id"`
+		// A note on each exercise trained, by exercise id.
+		ExerciseNotes ExerciseNotes `json:"exerciseNotes" db:"exercise_notes"`
 		// Made up by the device that created the session, so it can be synced
 		// before the API gives it an id.
 		ClientId  string    `json:"clientId" db:"client_id"`

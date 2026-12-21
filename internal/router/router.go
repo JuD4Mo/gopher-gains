@@ -76,6 +76,7 @@ func routineRoutes(ctrl *routine.Controller) chi.Router {
 	r.Get("/getAll", ctrl.GetAll)
 	r.Get("/getById/{id}", ctrl.GetById)
 	r.Patch("/update/{id}", ctrl.Update)
+	r.Delete("/delete/{id}", ctrl.Delete)
 	return r
 }
 

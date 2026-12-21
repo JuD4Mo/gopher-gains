@@ -198,6 +198,7 @@ WHERE owner_id IS NULL
 | `GET` | `/routine/getAll` | Filters: `name`, `type`, `frequency` |
 | `GET` | `/routine/getById/{id}` | |
 | `PATCH` | `/routine/update/{id}` | |
+| `DELETE` | `/routine/delete/{id}` | Whoever may edit it. Its exercises and assignments go too; sessions that followed it stay, without the routine |
 | `POST` | `/routine-exercises/add` | |
 | `GET` | `/routine-exercises/byRoutine/{routineId}` | |
 | `PATCH` | `/routine-exercises/updateStep/{routineId}/{exerciseId}` | |
@@ -213,7 +214,7 @@ WHERE owner_id IS NULL
 | `POST` | `/sessions/create` | Optional `routineId`, the routine to follow |
 | `GET` | `/sessions/getAll` | Filters: `userId`, `status`, `from`, `to` (RFC 3339) |
 | `GET` | `/sessions/getById/{id}` | |
-| `PATCH` | `/sessions/update/{id}` | |
+| `PATCH` | `/sessions/update/{id}` | `status`, `endTime`, `observations`, and `exerciseNotes`: a note per exercise, by exercise id (`{"12": "my shoulder hurt"}`), replaced whole; a blank note is dropped. Also in sync push and pull |
 | `DELETE` | `/sessions/delete/{id}` | |
 | `POST` | `/sets/create` | Only while the session is open. Optional `side`: `left` or `right`, for an exercise logged by side; it cannot be changed later |
 | `GET` | `/sets/getAll` | Filters: `userId`, `wsessionId`, `exerciseId` |

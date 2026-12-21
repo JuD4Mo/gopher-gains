@@ -237,3 +237,16 @@ func (r *repo) Count(ctx context.Context, filters Filters) (int, error) {
 
 	return numRoutines, nil
 }
+
+// Delete removes the routine with its exercises and assignments; the sessions
+// that followed it keep their sets and lose the link (ON DELETE SET NULL).
+func (r *repo) Delete(ctx context.Context, id int) error {
+	tag, err := r.pool.Exec(ctx, "DELETE FROM routine WHERE id = @id", pgx.NamedArgs{"id": id})
+	if err != nil {
+		return fmt.Errorf("error deleting routine: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return errs.ErrNotFound
+	}
+	return nil
+}
