@@ -32,7 +32,8 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			rir,
 			to_failure,
 			effort_scale,
-			side
+			side,
+			unit
 		)
 		VALUES (
 			@wsessionId,
@@ -43,7 +44,8 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			@rir,
 			@toFailure,
 			@effortScale,
-			NULLIF(@side, '')
+			NULLIF(@side, ''),
+			@unit
 		)
 		RETURNING *
 	`
@@ -57,6 +59,7 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 		"toFailure":   createDto.ToFailure,
 		"effortScale": createDto.EffortScale,
 		"side":        createDto.Side,
+		"unit":        createDto.Unit,
 	}
 
 	if createDto.Rir != nil {
@@ -213,8 +216,8 @@ func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId in
 						ws.start_time as start_time,
 						es.weight,
 						es.repetitions,
-						LAG(es.weight) OVER (ORDER BY ws.start_time) AS prev_weight,
-						LAG(es.repetitions) OVER (ORDER BY ws.start_time) AS prev_reps
+						LAG(es.weight) OVER (PARTITION BY es.unit ORDER BY ws.start_time) AS prev_weight,
+						LAG(es.repetitions) OVER (PARTITION BY es.unit ORDER BY ws.start_time) AS prev_reps
 				FROM workout_session ws
 				JOIN exercise_set es ON ws.id = es.wsession_id
 				JOIN exercise e ON es.exercise_id = e.id
@@ -229,13 +232,13 @@ func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId in
 				CASE
 						WHEN prev_weight IS NULL THEN NULL
 						WHEN repetitions = prev_reps THEN
-								(weight - prev_weight) * 100 / prev_weight
+								(weight - prev_weight) * 100 / NULLIF(prev_weight, 0)
 						WHEN weight = prev_weight THEN
 								(repetitions - prev_reps) * 100 / prev_reps
 						ELSE
 								((weight * repetitions) - (prev_weight * prev_reps))
 								* 100
-								/ (prev_weight * prev_reps)
+								/ NULLIF(prev_weight * prev_reps, 0)
 				END AS progress_pct
 		FROM exercise_progress
 		where start_time::date = @specificDate;

@@ -10,8 +10,8 @@ type Repository interface {
 	GetExercise1RM(ctx context.Context, userId, exerciseId int, side string) (*OneRepMax, error)
 	Count(ctx context.Context, filter Filters, v Viewer) (int, error)
 	Update(ctx context.Context, id int, updateExerciseDto *UpdateExerciseDto) (*Exercise, error)
-	// SetPreference saves a member's own choice for an exercise; nil removes it.
-	SetPreference(ctx context.Context, userId, exerciseId int, unilateral *bool) error
+	// SetPreference saves one choice of a member for an exercise; nil removes it.
+	SetPreference(ctx context.Context, userId, exerciseId int, preference Preference, value *bool) error
 }
 
 type Service interface {
@@ -21,5 +21,5 @@ type Service interface {
 	GetExercise1RM(ctx context.Context, userId, exerciseId int, side string) (*OneRepMax, error)
 	Count(ctx context.Context, filters Filters) (int, error)
 	UpdateExercise(ctx context.Context, id int, updateExerciseDto *UpdateExerciseDto) (*Exercise, error)
-	SetUnilateral(ctx context.Context, id int, unilateral *bool) (*Exercise, error)
+	SetPreference(ctx context.Context, id int, preference Preference, value *bool) (*Exercise, error)
 }

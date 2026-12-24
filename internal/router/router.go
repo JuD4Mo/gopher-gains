@@ -8,8 +8,8 @@ import (
 	"github.com/JuD4Mo/gopher-gains/internal/middleware"
 	"github.com/JuD4Mo/gopher-gains/internal/routine"
 	"github.com/JuD4Mo/gopher-gains/internal/server"
-	"github.com/JuD4Mo/gopher-gains/internal/user"
 	"github.com/JuD4Mo/gopher-gains/internal/syncing"
+	"github.com/JuD4Mo/gopher-gains/internal/user"
 	"github.com/JuD4Mo/gopher-gains/internal/workoutsession"
 
 	"github.com/go-chi/chi/v5"
@@ -67,6 +67,7 @@ func exerciseRoutes(ctrl *exercise.Controller) chi.Router {
 	r.Patch("/update/{id}", ctrl.Update)
 	r.Put("/unilateral/{id}", ctrl.SetUnilateral)
 	r.Delete("/unilateral/{id}", ctrl.ResetUnilateral)
+	r.Put("/timed/{id}", ctrl.SetTimed)
 	return r
 }
 

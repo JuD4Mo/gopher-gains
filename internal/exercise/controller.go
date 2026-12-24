@@ -166,7 +166,7 @@ func (c *Controller) SetUnilateral(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	exercise, err := c.service.SetUnilateral(r.Context(), id, dto.Unilateral)
+	exercise, err := c.service.SetPreference(r.Context(), id, PreferenceUnilateral, dto.Unilateral)
 	if err != nil {
 		response.Error(w, err)
 		return
@@ -179,7 +179,26 @@ func (c *Controller) SetUnilateral(w http.ResponseWriter, r *http.Request) {
 func (c *Controller) ResetUnilateral(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
 
-	exercise, err := c.service.SetUnilateral(r.Context(), id, nil)
+	exercise, err := c.service.SetPreference(r.Context(), id, PreferenceUnilateral, nil)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, &response.Body{Status: http.StatusOK, Data: exercise})
+}
+
+// SetTimed saves whether the viewer logs the exercise in seconds.
+func (c *Controller) SetTimed(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+
+	var dto TimedDto
+	if err := validation.BindAndValidate(r, &dto); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	exercise, err := c.service.SetPreference(r.Context(), id, PreferenceTimed, dto.Timed)
 	if err != nil {
 		response.Error(w, err)
 		return

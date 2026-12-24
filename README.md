@@ -23,6 +23,7 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 - Exercise catalog organized by muscle group, in English and Spanish (names and descriptions; execution tips are English only for now).
 - Exercises of your own: a member can add one the catalog lacks. Only its owner sees it.
 - Unilateral exercises: their sets are logged per side (left and right). A member can mark a catalog exercise as unilateral for themselves only.
+- Timed exercises, such as a plank: their sets are logged in seconds. A member can choose it for a catalog exercise, for themselves only.
 - Default routines, managed by administrators, and custom routines owned by each user.
 - Ordered exercises within a routine, and assignment of routines to users.
 - Workout sessions with weight, repetitions, RIR (repetitions in reserve) or RPE, and failure per set. Each set keeps the scale it was written in; the value is stored as RIR (RPE = 10 - RIR).
@@ -179,6 +180,7 @@ Base path: `/api/v1`. Routes marked with **A** require the `admin` role.
 | `PATCH` | `/exercise/update/{id}` | Admins change any exercise; members their own |
 | `PUT` | `/exercise/unilateral/{id}` | Body `{"unilateral": bool}`. On a catalog exercise it saves the caller's own choice, for them only; on their own exercise it changes the exercise |
 | `DELETE` | `/exercise/unilateral/{id}` | Drops the caller's own choice for a catalog exercise: back to the catalog's value |
+| `PUT` | `/exercise/timed/{id}` | Body `{"timed": bool}`: log the exercise in seconds. Same rules as `unilateral` |
 
 Exercises come in the language of `Accept-Language` (`es` or English). A translated one also carries `originalName`, its English name. The catalog is stored in English; the Spanish lives in `exercise_translation`, keyed by the English name, so it finds the catalog wherever it was loaded from.
 
@@ -189,6 +191,17 @@ UPDATE exercise SET unilateral = TRUE
 WHERE owner_id IS NULL
   AND name ~* '\m(one|single)[- ](arm|leg|hand)\M|unilateral|\mpistol\M';
 ```
+
+`timed` works the same way: whether the caller logs the exercise in seconds. Migration 012 marks the catalog's holds, with an update to run again too:
+
+```sql
+UPDATE exercise SET timed = TRUE
+WHERE owner_id IS NULL
+  AND lower(name) IN ('back lever', 'bodyweight incline side plank', 'front lever', 'handstand',
+    'isometric chest squeeze', 'l-sit on floor', 'power point plank', 'weighted front plank');
+```
+
+Each set carries its own `unit`, `reps` (the default) or `seconds`: what its `repetitions` count. It is fixed when the set is made. The 1RM leaves out sets in seconds.
 
 ### Routines
 
@@ -229,7 +242,7 @@ For a device that works without internet. Both act on the caller's own sessions 
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/sync/push` | Body: `sessions`, `sets` and `deletes`, each identified by a `clientId` (UUID) the device made up. Sets point to their session by `sessionClientId` and may carry a `side`. Returns how many were taken and skipped |
+| `POST` | `/sync/push` | Body: `sessions`, `sets` and `deletes`, each identified by a `clientId` (UUID) the device made up. Sets point to their session by `sessionClientId` and may carry a `side` and a `unit`. Returns how many were taken and skipped |
 | `GET` | `/sync/pull` | Everything changed after `since`, the `cursor` of the previous pull (start with `0`): sessions, sets and deletions |
 
 Rules:
@@ -317,5 +330,5 @@ Automated tests currently cover authentication and access rules (`internal/auth`
 
 ## Known limitations
 
-- Weight and repetitions of `0` are rejected, so bodyweight sets need a value.
+- Repetitions of `0` are rejected. A weight of `0` is a bodyweight set.
 - Exercises, routines and users cannot be deleted through the API.

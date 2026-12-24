@@ -27,7 +27,8 @@ const selectExercise = `
 	SELECT e.id, COALESCE(t.name, e.name) AS name, COALESCE(t.description, e.description) AS description,
 		e.execution_tip, e.target_muscle_group, e.owner_id, e.created_at, e.updated_at,
 		CASE WHEN t.name IS NOT NULL THEN e.name END AS original_name,
-		COALESCE(p.unilateral, e.unilateral) AS unilateral
+		COALESCE(p.unilateral, e.unilateral) AS unilateral,
+		COALESCE(p.timed, e.timed) AS timed
 	FROM exercise e
 	LEFT JOIN exercise_translation t ON e.owner_id IS NULL AND t.source_name = e.name AND t.lang = @lang
 	LEFT JOIN exercise_preference p ON p.exercise_id = e.id AND p.user_id = @viewer`
@@ -77,7 +78,8 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 			description,
 			execution_tip,
 			owner_id,
-			unilateral
+			unilateral,
+			timed
 		)
 		VALUES (
 			@name,
@@ -85,7 +87,8 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 			@description,
 			@executionTip,
 			@ownerId,
-			@unilateral
+			@unilateral,
+			@timed
 		)
 		RETURNING *, NULL::text AS original_name
 	`
@@ -97,6 +100,7 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 		"muscleGroup":  createExerciseDto.TargetMuscleGroup,
 		"ownerId":      ownerId,
 		"unilateral":   createExerciseDto.Unilateral,
+		"timed":        createExerciseDto.Timed,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error inserting exercise: %w", err)
@@ -210,6 +214,11 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 		args["unilateral"] = *updateExerciseDto.Unilateral
 	}
 
+	if updateExerciseDto.Timed != nil {
+		columns = append(columns, "timed=@timed")
+		args["timed"] = *updateExerciseDto.Timed
+	}
+
 	stmt += strings.Join(columns, ",")
 	stmt += " WHERE id=@id RETURNING *, NULL::text AS original_name"
 	args["id"] = id
@@ -231,7 +240,7 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 // four weeks before the last time the exercise was trained: recent enough to
 // be today's strength, wide enough that one light day does not hide it.
 // Sets of more than 12 repetitions are left out, the formulas are not
-// reliable there.
+// reliable there, and so are sets logged in seconds.
 func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int, side string) (*OneRepMax, error) {
 	stmt := `
 		WITH valid AS (
@@ -245,6 +254,7 @@ func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int, side 
 			JOIN workout_session ws ON ws.id = es.wsession_id
 			WHERE es.exercise_id = @exerciseId
 				AND ws.user_id = @userId
+				AND es.unit = 'reps'
 				AND es.repetitions BETWEEN 1 AND 12
 				AND es.weight > 0
 				AND (@side = '' OR es.side = @side)
@@ -288,15 +298,13 @@ func (r *repo) Count(ctx context.Context, filters Filters, v Viewer) (int, error
 	return count, nil
 }
 
-func (r *repo) SetPreference(ctx context.Context, userId, exerciseId int, unilateral *bool) error {
-	args := pgx.NamedArgs{"userId": userId, "exerciseId": exerciseId}
-	stmt := `DELETE FROM exercise_preference WHERE user_id = @userId AND exercise_id = @exerciseId`
-	if unilateral != nil {
-		args["unilateral"] = *unilateral
-		stmt = `INSERT INTO exercise_preference (user_id, exercise_id, unilateral) VALUES (@userId, @exerciseId, @unilateral)
-			ON CONFLICT (user_id, exercise_id) DO UPDATE SET unilateral = EXCLUDED.unilateral`
-	}
-	if _, err := r.pool.Exec(ctx, stmt, args); err != nil {
+func (r *repo) SetPreference(ctx context.Context, userId, exerciseId int, preference Preference, value *bool) error {
+	// The column is one of the Preference constants, never input. The other
+	// choice in the row stays as it is.
+	column := string(preference)
+	stmt := `INSERT INTO exercise_preference (user_id, exercise_id, ` + column + `) VALUES (@userId, @exerciseId, @value)
+		ON CONFLICT (user_id, exercise_id) DO UPDATE SET ` + column + ` = EXCLUDED.` + column
+	if _, err := r.pool.Exec(ctx, stmt, pgx.NamedArgs{"userId": userId, "exerciseId": exerciseId, "value": value}); err != nil {
 		return fmt.Errorf("error saving exercise preference: %w", err)
 	}
 	return nil

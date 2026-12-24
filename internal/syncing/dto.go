@@ -28,18 +28,22 @@ type (
 	// Set is an exercise set as a device knows it. It points to its session by
 	// the session's clientId, since the session may have no id yet.
 	Set struct {
-		ClientId        string    `json:"clientId" validate:"required,uuid"`
-		SessionClientId string    `json:"sessionClientId" validate:"required,uuid"`
-		ExerciseId      int       `json:"exerciseId" validate:"required,min=1"`
-		StepNumber      int       `json:"stepNumber" validate:"required,min=1"`
-		Weight          float64   `json:"weight" validate:"min=0,max=9999"`
-		Repetitions     int       `json:"repetitions" validate:"required,min=1,max=1000"`
-		Rir             *float64  `json:"rir" validate:"omitempty,min=0,max=10"`
-		ToFailure       bool      `json:"toFailure"`
-		EffortScale     string    `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
-		Side            string    `json:"side" validate:"omitempty,oneof=left right"`
-		CreatedAt       time.Time `json:"createdAt" validate:"required"`
-		UpdatedAt       time.Time `json:"updatedAt" validate:"required"`
+		ClientId        string  `json:"clientId" validate:"required,uuid"`
+		SessionClientId string  `json:"sessionClientId" validate:"required,uuid"`
+		ExerciseId      int     `json:"exerciseId" validate:"required,min=1"`
+		StepNumber      int     `json:"stepNumber" validate:"required,min=1"`
+		Weight          float64 `json:"weight" validate:"min=0,max=9999"`
+		// Counted in Unit; the top is ten hours in seconds.
+		Repetitions int `json:"repetitions" validate:"required,min=1,max=36000"`
+		// "reps" or "seconds". An older app sends none: a new set counts reps, a
+		// saved one keeps its unit.
+		Unit        string    `json:"unit" validate:"omitempty,oneof=reps seconds"`
+		Rir         *float64  `json:"rir" validate:"omitempty,min=0,max=10"`
+		ToFailure   bool      `json:"toFailure"`
+		EffortScale string    `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
+		Side        string    `json:"side" validate:"omitempty,oneof=left right"`
+		CreatedAt   time.Time `json:"createdAt" validate:"required"`
+		UpdatedAt   time.Time `json:"updatedAt" validate:"required"`
 	}
 
 	// Deletion of a session (with its sets) or of one set.
@@ -87,6 +91,7 @@ type (
 		StepNumber      int       `json:"stepNumber" db:"step_number"`
 		Weight          float64   `json:"weight" db:"weight"`
 		Repetitions     int       `json:"repetitions" db:"repetitions"`
+		Unit            string    `json:"unit" db:"unit"`
 		Rir             float64   `json:"rir" db:"rir"`
 		ToFailure       bool      `json:"toFailure" db:"to_failure"`
 		EffortScale     string    `json:"effortScale" db:"effort_scale"`

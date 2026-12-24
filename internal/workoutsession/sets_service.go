@@ -36,6 +36,9 @@ func (s *setsService) CreateSet(ctx context.Context, createDto *CreateExerciseSe
 	if createDto.EffortScale == "" {
 		createDto.EffortScale = "rir"
 	}
+	if createDto.Unit == "" {
+		createDto.Unit = "reps"
+	}
 	if createDto.ToFailure {
 		createDto.Rir = new(float64)
 	}

@@ -31,3 +31,20 @@ func TestCreateSetSide(t *testing.T) {
 		}
 	}
 }
+
+// A plank: 45 seconds without weight.
+func TestCreateSetUnit(t *testing.T) {
+	for unit, ok := range map[string]bool{
+		`,"unit":"seconds"`: true,
+		`,"unit":"reps"`:    true,
+		``:                  true,
+		`,"unit":"minutes"`: false,
+	} {
+		body := `{"wsessionId":1,"exerciseId":1,"stepNumber":1,"weight":0,"repetitions":45` + unit + `}`
+		var dto CreateExerciseSetDto
+		err := validation.BindAndValidate(httptest.NewRequest("POST", "/", strings.NewReader(body)), &dto)
+		if (err == nil) != ok {
+			t.Errorf("%q: got error %v, want ok=%v", unit, err, ok)
+		}
+	}
+}

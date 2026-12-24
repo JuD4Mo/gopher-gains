@@ -9,11 +9,14 @@ import (
 
 type (
 	CreateExerciseSetDto struct {
-		WsessionId  int     `json:"wsessionId" validate:"required"`
-		ExerciseId  int     `json:"exerciseId" validate:"required"`
-		StepNumber  int     `json:"stepNumber" validate:"required"`
-		Weight      float64 `json:"weight" validate:"required"`
-		Repetitions int     `json:"repetitions" validate:"required"`
+		WsessionId int     `json:"wsessionId" validate:"required"`
+		ExerciseId int     `json:"exerciseId" validate:"required"`
+		StepNumber int     `json:"stepNumber" validate:"required"`
+		Weight     float64 `json:"weight" validate:"min=0,max=9999"`
+		// Counted in Unit.
+		Repetitions int `json:"repetitions" validate:"required"`
+		// "reps" (the default) or "seconds". It cannot change later.
+		Unit string `json:"unit" validate:"omitempty,oneof=reps seconds"`
 		// Repetitions in reserve, in steps of 0.5. RPE is 10 - RIR.
 		Rir *float64 `json:"rir" validate:"omitempty,min=0,max=10"`
 		// The last repetition was tried and missed. It sets the RIR to 0.

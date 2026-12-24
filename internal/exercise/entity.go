@@ -17,9 +17,11 @@ type (
 		OriginalName *string `json:"originalName,omitempty" db:"original_name"`
 		// Unilateral: its sets are logged per side. For a catalog exercise it is
 		// the viewer's own choice when they made one, else the catalog's.
-		Unilateral bool      `json:"unilateral" db:"unilateral"`
-		CreatedAt  time.Time `json:"createdAt" db:"created_at"`
-		UpdatedAt  time.Time `json:"updatedAt" db:"updated_at"`
+		Unilateral bool `json:"unilateral" db:"unilateral"`
+		// Timed: its sets are logged in seconds. The viewer's own choice, like Unilateral.
+		Timed     bool      `json:"timed" db:"timed"`
+		CreatedAt time.Time `json:"createdAt" db:"created_at"`
+		UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
 	}
 
 	// OneRepMax is an estimate of the most weight that could be lifted once,
@@ -30,6 +32,10 @@ type (
 		Repetitions int       `json:"repetitions" db:"repetitions"`
 		Date        time.Time `json:"date" db:"date"`
 	}
+
+	// Preference is something a member may choose for themselves on a catalog
+	// exercise. The value is its column, in exercise and in exercise_preference.
+	Preference string
 
 	Filters struct {
 		Name        string
@@ -46,4 +52,9 @@ type (
 		Admin  bool
 		Lang   string
 	}
+)
+
+const (
+	PreferenceUnilateral Preference = "unilateral"
+	PreferenceTimed      Preference = "timed"
 )

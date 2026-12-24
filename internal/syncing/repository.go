@@ -46,8 +46,8 @@ const upsertSession = `
 // Set upsert, under the same rules. The set only lands in a session of the
 // caller, for an exercise the caller can see (the catalog or their own).
 const upsertSet = `
-	INSERT INTO exercise_set (client_id, wsession_id, exercise_id, step_number, weight, repetitions, rir, to_failure, effort_scale, side, created_at, updated_at)
-	SELECT @clientId::uuid, ws.id, @exerciseId::int, @stepNumber::int, @weight::numeric, @repetitions::int, @rir::numeric, @toFailure::boolean, @effortScale::text, NULLIF(@side::text, ''),
+	INSERT INTO exercise_set (client_id, wsession_id, exercise_id, step_number, weight, repetitions, rir, to_failure, effort_scale, side, unit, created_at, updated_at)
+	SELECT @clientId::uuid, ws.id, @exerciseId::int, @stepNumber::int, @weight::numeric, @repetitions::int, @rir::numeric, @toFailure::boolean, @effortScale::text, NULLIF(@side::text, ''), COALESCE(NULLIF(@unit::text, ''), 'reps'),
 		LEAST(@createdAt::timestamptz, CURRENT_TIMESTAMP), LEAST(@updatedAt::timestamptz, CURRENT_TIMESTAMP)
 	FROM workout_session ws
 	WHERE ws.client_id = @sessionClientId::uuid AND ws.user_id = @userId::int
@@ -62,6 +62,7 @@ const upsertSet = `
 		to_failure = EXCLUDED.to_failure,
 		effort_scale = EXCLUDED.effort_scale,
 		side = EXCLUDED.side,
+		unit = COALESCE(NULLIF(@unit::text, ''), exercise_set.unit),
 		updated_at = EXCLUDED.updated_at
 	WHERE exercise_set.wsession_id = EXCLUDED.wsession_id AND exercise_set.updated_at <= EXCLUDED.updated_at
 	RETURNING id
@@ -117,7 +118,7 @@ func (r *repo) Push(ctx context.Context, userId int, dto *PushDto) (*PushResult,
 		ok, err := written(upsertSet, pgx.NamedArgs{
 			"clientId": s.ClientId, "sessionClientId": s.SessionClientId, "userId": userId,
 			"exerciseId": s.ExerciseId, "stepNumber": s.StepNumber, "weight": s.Weight, "repetitions": s.Repetitions,
-			"rir": rir, "toFailure": s.ToFailure, "effortScale": scale, "side": s.Side, "createdAt": s.CreatedAt, "updatedAt": s.UpdatedAt,
+			"rir": rir, "toFailure": s.ToFailure, "effortScale": scale, "side": s.Side, "unit": s.Unit, "createdAt": s.CreatedAt, "updatedAt": s.UpdatedAt,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("error pushing set %s: %w", s.ClientId, err)
@@ -176,7 +177,7 @@ func (r *repo) Pull(ctx context.Context, userId int, since int64) (*PullResult, 
 
 	rows, err = tx.Query(ctx, `
 		SELECT es.id, es.client_id, es.wsession_id, ws.client_id AS session_client_id, es.exercise_id, es.step_number,
-			es.weight::float8 AS weight, es.repetitions, COALESCE(es.rir, 3)::float8 AS rir, es.to_failure, es.effort_scale, es.side,
+			es.weight::float8 AS weight, es.repetitions, COALESCE(es.rir, 3)::float8 AS rir, es.to_failure, es.effort_scale, es.side, es.unit,
 			es.created_at, es.updated_at, es.sync_seq
 		FROM exercise_set es JOIN workout_session ws ON ws.id = es.wsession_id
 		WHERE ws.user_id = @userId AND es.sync_seq > @since ORDER BY es.sync_seq`, args)

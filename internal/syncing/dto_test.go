@@ -28,3 +28,21 @@ func TestPushSetSide(t *testing.T) {
 		}
 	}
 }
+
+// A plank: 45 seconds without weight.
+func TestPushSetUnit(t *testing.T) {
+	for unit, ok := range map[string]bool{
+		`,"unit":"seconds"`: true,
+		`,"unit":"reps"`:    true,
+		``:                  true,
+		`,"unit":"minutes"`: false,
+	} {
+		body := `{"sets":[{"clientId":"5b6f2b1e-8f3a-4c2d-9a1b-1c2d3e4f5a6b","sessionClientId":"6c7f2b1e-8f3a-4c2d-9a1b-1c2d3e4f5a6b",` +
+			`"exerciseId":1,"stepNumber":1,"weight":0,"repetitions":45,"createdAt":"2026-12-20T10:00:00Z","updatedAt":"2026-12-20T10:00:00Z"` + unit + `}]}`
+		var dto PushDto
+		err := validation.BindAndValidate(httptest.NewRequest("POST", "/", strings.NewReader(body)), &dto)
+		if (err == nil) != ok {
+			t.Errorf("%q: got error %v, want ok=%v", unit, err, ok)
+		}
+	}
+}
