@@ -53,6 +53,9 @@ func (s *exercisesService) UpdateStep(ctx context.Context, routineId, exerciseId
 
 	re, err := s.repo.UpdateStep(ctx, routineId, exerciseId, stepNumber)
 	if err != nil {
+		if errors.Is(err, errs.ErrNotFound) {
+			return nil, notInRoutine(routineId, exerciseId)
+		}
 		return nil, translateStepError(err)
 	}
 
@@ -67,16 +70,20 @@ func (s *exercisesService) RemoveExercise(ctx context.Context, routineId, exerci
 	err := s.repo.Delete(ctx, routineId, exerciseId)
 	if err != nil {
 		if errors.Is(err, errs.ErrNotFound) {
-			return errs.NewNotFoundError(
-				fmt.Sprintf("exercise with id: %d is not in routine with id: %d", exerciseId, routineId),
-				true,
-				nil,
-			)
+			return notInRoutine(routineId, exerciseId)
 		}
 		return err
 	}
 
 	return nil
+}
+
+func notInRoutine(routineId, exerciseId int) error {
+	return errs.NewNotFoundError(
+		fmt.Sprintf("exercise with id: %d is not in routine with id: %d", exerciseId, routineId),
+		true,
+		nil,
+	)
 }
 
 func translateStepError(err error) error {

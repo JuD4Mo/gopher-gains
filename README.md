@@ -214,7 +214,7 @@ Each set carries its own `unit`, `reps` (the default) or `seconds`: what its `re
 | `DELETE` | `/routine/delete/{id}` | Whoever may edit it. Its exercises and assignments go too; sessions that followed it stay, without the routine |
 | `POST` | `/routine-exercises/add` | |
 | `GET` | `/routine-exercises/byRoutine/{routineId}` | |
-| `PATCH` | `/routine-exercises/updateStep/{routineId}/{exerciseId}` | |
+| `PATCH` | `/routine-exercises/updateStep/{routineId}/{exerciseId}` | If another exercise has that step, the two trade places |
 | `DELETE` | `/routine-exercises/remove/{routineId}/{exerciseId}` | |
 | `POST` | `/user-routines/assign` | |
 | `GET` | `/user-routines/byUser/{userId}` | |

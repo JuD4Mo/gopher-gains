@@ -89,19 +89,54 @@ func (r *exercisesRepo) GetByRoutineId(ctx context.Context, routineId int) ([]Ro
 	return exercises, nil
 }
 
+// UpdateStep moves an exercise to another place in the routine. If another
+// exercise is there, the two trade places.
 func (r *exercisesRepo) UpdateStep(ctx context.Context, routineId, exerciseId int, stepNumber int) (*RoutineExercise, error) {
-	stmt := `
-		UPDATE routine_exercise
-		SET step_number = @stepNumber
-		WHERE routine_id = @routineId AND exercise_id = @exerciseId
-		RETURNING *
-	`
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("error starting the step change: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
 
-	rows, err := r.pool.Query(ctx, stmt, pgx.NamedArgs{
-		"routineId":  routineId,
-		"exerciseId": exerciseId,
-		"stepNumber": stepNumber,
-	})
+	// One change of order at a time for each routine.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM routine WHERE id = $1 FOR UPDATE`, routineId); err != nil {
+		return nil, fmt.Errorf("error locking routine: %w", err)
+	}
+
+	var current, last int
+	err = tx.QueryRow(ctx, `
+		SELECT step_number, (SELECT MAX(step_number) FROM routine_exercise WHERE routine_id = $1)
+		FROM routine_exercise
+		WHERE routine_id = $1 AND exercise_id = $2
+	`, routineId, exerciseId).Scan(&current, &last)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, errs.ErrNotFound
+		}
+		return nil, fmt.Errorf("error reading routine exercise step: %w", err)
+	}
+
+	if stepNumber != current {
+		// Two rows never share a number, not even for a moment: wait past the end.
+		if _, err := tx.Exec(ctx, `
+			UPDATE routine_exercise SET step_number = $3
+			WHERE routine_id = $1 AND exercise_id = $2
+		`, routineId, exerciseId, max(last, stepNumber)+1); err != nil {
+			return nil, fmt.Errorf("error freeing routine exercise step: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE routine_exercise SET step_number = $3
+			WHERE routine_id = $1 AND step_number = $2
+		`, routineId, stepNumber, current); err != nil {
+			return nil, fmt.Errorf("error moving the other routine exercise: %w", err)
+		}
+	}
+
+	rows, err := tx.Query(ctx, `
+		UPDATE routine_exercise SET step_number = $3
+		WHERE routine_id = $1 AND exercise_id = $2
+		RETURNING *
+	`, routineId, exerciseId, stepNumber)
 	if err != nil {
 		return nil, fmt.Errorf("error updating routine exercise step: %w", err)
 	}
@@ -112,6 +147,10 @@ func (r *exercisesRepo) UpdateStep(ctx context.Context, routineId, exerciseId in
 			return nil, errDuplicateStep
 		}
 		return nil, fmt.Errorf("error collecting updated routine exercise: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("error saving the step change: %w", err)
 	}
 
 	return &re, nil
