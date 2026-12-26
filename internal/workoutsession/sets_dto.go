@@ -26,6 +26,10 @@ type (
 		// "left" or "right" when the exercise is logged by side. It cannot change
 		// later: a set on the wrong side is deleted and logged again.
 		Side string `json:"side" validate:"omitempty,oneof=left right"`
+		// A warm-up set does not count for progress, 1RM or volume.
+		Warmup bool `json:"warmup"`
+		// "kg" (the default) or "lb": how the weight was written. Weight is kilos either way.
+		WeightUnit string `json:"weightUnit" validate:"omitempty,oneof=kg lb"`
 	}
 
 	UpdateExerciseSetDto struct {
@@ -35,6 +39,8 @@ type (
 		ToFailure   *bool    `json:"toFailure"`
 		EffortScale *string  `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
 		StepNumber  *int     `json:"stepNumber" validate:"omitempty"`
+		Warmup      *bool    `json:"warmup"`
+		WeightUnit  *string  `json:"weightUnit" validate:"omitempty,oneof=kg lb"`
 	}
 
 	SetProgressResponseDto struct {
@@ -61,7 +67,7 @@ func validateRir(rir *float64) error {
 }
 
 func (c *UpdateExerciseSetDto) Validate() error {
-	if c.Weight == nil && c.Repetitions == nil && c.Rir == nil && c.ToFailure == nil && c.EffortScale == nil && c.StepNumber == nil {
+	if c.Weight == nil && c.Repetitions == nil && c.Rir == nil && c.ToFailure == nil && c.EffortScale == nil && c.StepNumber == nil && c.Warmup == nil && c.WeightUnit == nil {
 		return validation.CustomValidationErrors{
 			{Field: "body", Message: "at least one field must be provided for update"},
 		}

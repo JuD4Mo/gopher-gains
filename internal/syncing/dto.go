@@ -37,13 +37,17 @@ type (
 		Repetitions int `json:"repetitions" validate:"required,min=1,max=36000"`
 		// "reps" or "seconds". An older app sends none: a new set counts reps, a
 		// saved one keeps its unit.
-		Unit        string    `json:"unit" validate:"omitempty,oneof=reps seconds"`
-		Rir         *float64  `json:"rir" validate:"omitempty,min=0,max=10"`
-		ToFailure   bool      `json:"toFailure"`
-		EffortScale string    `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
-		Side        string    `json:"side" validate:"omitempty,oneof=left right"`
-		CreatedAt   time.Time `json:"createdAt" validate:"required"`
-		UpdatedAt   time.Time `json:"updatedAt" validate:"required"`
+		Unit        string   `json:"unit" validate:"omitempty,oneof=reps seconds"`
+		Rir         *float64 `json:"rir" validate:"omitempty,min=0,max=10"`
+		ToFailure   bool     `json:"toFailure"`
+		EffortScale string   `json:"effortScale" validate:"omitempty,oneof=rir rpe"`
+		Side        string   `json:"side" validate:"omitempty,oneof=left right"`
+		// An older app sends neither: a new set is effective and in kilos, a
+		// saved one keeps what it has.
+		Warmup     *bool     `json:"warmup"`
+		WeightUnit string    `json:"weightUnit" validate:"omitempty,oneof=kg lb"`
+		CreatedAt  time.Time `json:"createdAt" validate:"required"`
+		UpdatedAt  time.Time `json:"updatedAt" validate:"required"`
 	}
 
 	// Deletion of a session (with its sets) or of one set.
@@ -96,6 +100,8 @@ type (
 		ToFailure       bool      `json:"toFailure" db:"to_failure"`
 		EffortScale     string    `json:"effortScale" db:"effort_scale"`
 		Side            *string   `json:"side" db:"side"`
+		Warmup          bool      `json:"warmup" db:"warmup"`
+		WeightUnit      string    `json:"weightUnit" db:"weight_unit"`
 		CreatedAt       time.Time `json:"createdAt" db:"created_at"`
 		UpdatedAt       time.Time `json:"updatedAt" db:"updated_at"`
 		Seq             int64     `json:"-" db:"sync_seq"`

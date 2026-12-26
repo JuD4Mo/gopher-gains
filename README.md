@@ -27,6 +27,7 @@ The web client is in [gopher-gains-front](https://github.com/JuD4Mo/gopher-gains
 - Default routines, managed by administrators, and custom routines owned by each user.
 - Ordered exercises within a routine, and assignment of routines to users.
 - Workout sessions with weight, repetitions, RIR (repetitions in reserve) or RPE, and failure per set. Each set keeps the scale it was written in; the value is stored as RIR (RPE = 10 - RIR).
+- Warm-up sets, kept but left out of the 1RM and of progress. Weights in kilos or pounds: `weight` is always kilos and `weightUnit` says how it was written.
 - Estimated one-repetition maximum: the Epley and Brzycki formulas averaged on the best set (1 to 12 repetitions) of the four weeks before the exercise was last trained.
 - Progress of a set compared with the previous session.
 - Offline sync: a device sends the sessions and sets it changed without internet, and asks for what changed elsewhere. The newer change wins.
@@ -229,7 +230,7 @@ Each set carries its own `unit`, `reps` (the default) or `seconds`: what its `re
 | `GET` | `/sessions/getById/{id}` | |
 | `PATCH` | `/sessions/update/{id}` | `status`, `endTime`, `observations`, and `exerciseNotes`: a note per exercise, by exercise id (`{"12": "my shoulder hurt"}`), replaced whole; a blank note is dropped. Also in sync push and pull |
 | `DELETE` | `/sessions/delete/{id}` | |
-| `POST` | `/sets/create` | Only while the session is open. Optional `side`: `left` or `right`, for an exercise logged by side; it cannot be changed later |
+| `POST` | `/sets/create` | Only while the session is open. Optional `side`: `left` or `right`, for an exercise logged by side; it cannot be changed later. Optional `warmup` (`false` by default) and `weightUnit`: `kg` (the default) or `lb`; `weight` is kilos either way |
 | `GET` | `/sets/getAll` | Filters: `userId`, `wsessionId`, `exerciseId` |
 | `GET` | `/sets/getById/{id}` | |
 | `GET` | `/sets/progress` | Parameters: `userId`, `exerciseId`, `step`, `specificDate`; optional `side` (compares sets of the same side) |
@@ -242,7 +243,7 @@ For a device that works without internet. Both act on the caller's own sessions 
 
 | Method | Path | |
 |---|---|---|
-| `POST` | `/sync/push` | Body: `sessions`, `sets` and `deletes`, each identified by a `clientId` (UUID) the device made up. Sets point to their session by `sessionClientId` and may carry a `side` and a `unit`. Returns how many were taken and skipped |
+| `POST` | `/sync/push` | Body: `sessions`, `sets` and `deletes`, each identified by a `clientId` (UUID) the device made up. Sets point to their session by `sessionClientId` and may carry a `side`, a `unit`, a `warmup` and a `weightUnit`. Returns how many were taken and skipped |
 | `GET` | `/sync/pull` | Everything changed after `since`, the `cursor` of the previous pull (start with `0`): sessions, sets and deletions |
 
 Rules:

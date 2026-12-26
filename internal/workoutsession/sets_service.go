@@ -39,6 +39,9 @@ func (s *setsService) CreateSet(ctx context.Context, createDto *CreateExerciseSe
 	if createDto.Unit == "" {
 		createDto.Unit = "reps"
 	}
+	if createDto.WeightUnit == "" {
+		createDto.WeightUnit = "kg"
+	}
 	if createDto.ToFailure {
 		createDto.Rir = new(float64)
 	}

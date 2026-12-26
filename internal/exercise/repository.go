@@ -240,7 +240,7 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 // four weeks before the last time the exercise was trained: recent enough to
 // be today's strength, wide enough that one light day does not hide it.
 // Sets of more than 12 repetitions are left out, the formulas are not
-// reliable there, and so are sets logged in seconds.
+// reliable there, and so are sets logged in seconds and warm-up sets.
 func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int, side string) (*OneRepMax, error) {
 	stmt := `
 		WITH valid AS (
@@ -255,6 +255,7 @@ func (r *repo) GetExercise1RM(ctx context.Context, userId, exerciseId int, side 
 			WHERE es.exercise_id = @exerciseId
 				AND ws.user_id = @userId
 				AND es.unit = 'reps'
+				AND NOT es.warmup
 				AND es.repetitions BETWEEN 1 AND 12
 				AND es.weight > 0
 				AND (@side = '' OR es.side = @side)

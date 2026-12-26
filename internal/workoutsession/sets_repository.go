@@ -33,7 +33,9 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			to_failure,
 			effort_scale,
 			side,
-			unit
+			unit,
+			warmup,
+			weight_unit
 		)
 		VALUES (
 			@wsessionId,
@@ -45,7 +47,9 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 			@toFailure,
 			@effortScale,
 			NULLIF(@side, ''),
-			@unit
+			@unit,
+			@warmup,
+			@weightUnit
 		)
 		RETURNING *
 	`
@@ -60,6 +64,8 @@ func (r *setsRepo) Create(ctx context.Context, createDto *CreateExerciseSetDto) 
 		"effortScale": createDto.EffortScale,
 		"side":        createDto.Side,
 		"unit":        createDto.Unit,
+		"warmup":      createDto.Warmup,
+		"weightUnit":  createDto.WeightUnit,
 	}
 
 	if createDto.Rir != nil {
@@ -192,6 +198,16 @@ func (r *setsRepo) Update(ctx context.Context, id int, updateDto *UpdateExercise
 		args["stepNumber"] = *updateDto.StepNumber
 	}
 
+	if updateDto.Warmup != nil {
+		columns = append(columns, "warmup=@warmup")
+		args["warmup"] = *updateDto.Warmup
+	}
+
+	if updateDto.WeightUnit != nil {
+		columns = append(columns, "weight_unit=@weightUnit")
+		args["weightUnit"] = *updateDto.WeightUnit
+	}
+
 	stmt += strings.Join(columns, ",")
 	stmt += " WHERE id=@id RETURNING *"
 	args["id"] = id
@@ -224,6 +240,7 @@ func (r *setsRepo) GetSetProgress(ctx context.Context, userId int, exerciseId in
 				WHERE e.id = @exerciseId
 					AND ws.user_id = @userId
 					AND es.step_number = @step
+					AND NOT es.warmup
 					AND es.side IS NOT DISTINCT FROM NULLIF(@side, '')
 				order by ws.start_time desc
 		)

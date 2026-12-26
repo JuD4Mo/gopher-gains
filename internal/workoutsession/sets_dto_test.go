@@ -48,3 +48,24 @@ func TestCreateSetUnit(t *testing.T) {
 		}
 	}
 }
+
+func TestSetWarmupAndWeightUnit(t *testing.T) {
+	for extra, ok := range map[string]bool{
+		`,"warmup":true,"weightUnit":"lb"`: true,
+		``:                                 true,
+		`,"weightUnit":"stone"`:            false,
+	} {
+		body := `{"wsessionId":1,"exerciseId":1,"stepNumber":1,"weight":54.43,"repetitions":8` + extra + `}`
+		var dto CreateExerciseSetDto
+		err := validation.BindAndValidate(httptest.NewRequest("POST", "/", strings.NewReader(body)), &dto)
+		if (err == nil) != ok {
+			t.Errorf("%q: got error %v, want ok=%v", extra, err, ok)
+		}
+	}
+
+	// Taking the mark off is a change on its own.
+	var update UpdateExerciseSetDto
+	if err := validation.BindAndValidate(httptest.NewRequest("PATCH", "/", strings.NewReader(`{"warmup":false}`)), &update); err != nil {
+		t.Errorf("update with only warmup: %v", err)
+	}
+}
