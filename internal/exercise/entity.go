@@ -19,7 +19,11 @@ type (
 		// the viewer's own choice when they made one, else the catalog's.
 		Unilateral bool `json:"unilateral" db:"unilateral"`
 		// Timed: its sets are logged in seconds. The viewer's own choice, like Unilateral.
-		Timed     bool      `json:"timed" db:"timed"`
+		Timed bool `json:"timed" db:"timed"`
+		// Muscle is the one it works most; weekly volume is counted by it. The
+		// viewer's own choice, like Unilateral. Nil for a member's own exercise
+		// made before there were muscles: then only the group is known.
+		Muscle    *string   `json:"muscle" db:"muscle"`
 		CreatedAt time.Time `json:"createdAt" db:"created_at"`
 		UpdatedAt time.Time `json:"updatedAt" db:"updated_at"`
 	}
@@ -57,4 +61,5 @@ type (
 const (
 	PreferenceUnilateral Preference = "unilateral"
 	PreferenceTimed      Preference = "timed"
+	PreferenceMuscle     Preference = "muscle"
 )

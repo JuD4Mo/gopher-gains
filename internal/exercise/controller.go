@@ -206,3 +206,22 @@ func (c *Controller) SetTimed(w http.ResponseWriter, r *http.Request) {
 
 	response.JSON(w, http.StatusOK, &response.Body{Status: http.StatusOK, Data: exercise})
 }
+
+// SetMuscle saves the muscle the exercise counts for, for the viewer.
+func (c *Controller) SetMuscle(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+
+	var dto MuscleDto
+	if err := validation.BindAndValidate(r, &dto); err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	exercise, err := c.service.SetMuscle(r.Context(), id, *dto.Muscle)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+
+	response.JSON(w, http.StatusOK, &response.Body{Status: http.StatusOK, Data: exercise})
+}

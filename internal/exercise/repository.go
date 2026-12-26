@@ -21,14 +21,23 @@ func NewRepository(pool *pgxpool.Pool) Repository {
 	}
 }
 
+// The group of an exercise follows the muscle the viewer chose for it, if any.
+const muscleGroup = `CASE
+		WHEN p.muscle IS NULL THEN e.target_muscle_group
+		WHEN p.muscle IN ('lats', 'upper back', 'traps', 'lower back') THEN 'back'
+		WHEN p.muscle IN ('biceps', 'triceps', 'forearms') THEN 'arms'
+		WHEN p.muscle IN ('quads', 'hamstrings', 'glutes', 'calves', 'adductors') THEN 'legs'
+		ELSE p.muscle::muscle_group_enum END`
+
 // An exercise as the viewer reads it: catalog exercises in the viewer's
 // language when there is a translation, their own exercises as they wrote them.
 const selectExercise = `
 	SELECT e.id, COALESCE(t.name, e.name) AS name, COALESCE(t.description, e.description) AS description,
-		e.execution_tip, e.target_muscle_group, e.owner_id, e.created_at, e.updated_at,
+		e.execution_tip, ` + muscleGroup + ` AS target_muscle_group, e.owner_id, e.created_at, e.updated_at,
 		CASE WHEN t.name IS NOT NULL THEN e.name END AS original_name,
 		COALESCE(p.unilateral, e.unilateral) AS unilateral,
-		COALESCE(p.timed, e.timed) AS timed
+		COALESCE(p.timed, e.timed) AS timed,
+		COALESCE(p.muscle, e.muscle) AS muscle
 	FROM exercise e
 	LEFT JOIN exercise_translation t ON e.owner_id IS NULL AND t.source_name = e.name AND t.lang = @lang
 	LEFT JOIN exercise_preference p ON p.exercise_id = e.id AND p.user_id = @viewer`
@@ -63,7 +72,7 @@ func where(filters Filters, v Viewer, args pgx.NamedArgs) string {
 	}
 
 	if filters.MuscleGroup != "" {
-		conditions = append(conditions, `e.target_muscle_group = @muscleGroup`)
+		conditions = append(conditions, muscleGroup+` = @muscleGroup`)
 		args["muscleGroup"] = filters.MuscleGroup
 	}
 
@@ -79,7 +88,8 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 			execution_tip,
 			owner_id,
 			unilateral,
-			timed
+			timed,
+			muscle
 		)
 		VALUES (
 			@name,
@@ -88,7 +98,8 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 			@executionTip,
 			@ownerId,
 			@unilateral,
-			@timed
+			@timed,
+			@muscle
 		)
 		RETURNING *, NULL::text AS original_name
 	`
@@ -101,6 +112,7 @@ func (r *repo) Create(ctx context.Context, createExerciseDto *CreateExerciseDto,
 		"ownerId":      ownerId,
 		"unilateral":   createExerciseDto.Unilateral,
 		"timed":        createExerciseDto.Timed,
+		"muscle":       createExerciseDto.Muscle,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("error inserting exercise: %w", err)
@@ -219,6 +231,15 @@ func (r *repo) Update(ctx context.Context, id int, updateExerciseDto *UpdateExer
 		args["timed"] = *updateExerciseDto.Timed
 	}
 
+	if updateExerciseDto.Muscle != nil {
+		columns = append(columns, "muscle=@muscle")
+		args["muscle"] = *updateExerciseDto.Muscle
+	} else if updateExerciseDto.TargetMuscleGroup != nil {
+		// Only a group, from an app that does not know muscles: the muscle stays
+		// while it belongs to that group.
+		columns = append(columns, "muscle=CASE WHEN target_muscle_group=@targetMuscleGroup THEN muscle END")
+	}
+
 	stmt += strings.Join(columns, ",")
 	stmt += " WHERE id=@id RETURNING *, NULL::text AS original_name"
 	args["id"] = id
@@ -299,7 +320,7 @@ func (r *repo) Count(ctx context.Context, filters Filters, v Viewer) (int, error
 	return count, nil
 }
 
-func (r *repo) SetPreference(ctx context.Context, userId, exerciseId int, preference Preference, value *bool) error {
+func (r *repo) SetPreference(ctx context.Context, userId, exerciseId int, preference Preference, value any) error {
 	// The column is one of the Preference constants, never input. The other
 	// choice in the row stays as it is.
 	column := string(preference)

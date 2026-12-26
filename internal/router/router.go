@@ -68,6 +68,7 @@ func exerciseRoutes(ctrl *exercise.Controller) chi.Router {
 	r.Put("/unilateral/{id}", ctrl.SetUnilateral)
 	r.Delete("/unilateral/{id}", ctrl.ResetUnilateral)
 	r.Put("/timed/{id}", ctrl.SetTimed)
+	r.Put("/muscle/{id}", ctrl.SetMuscle)
 	return r
 }
 

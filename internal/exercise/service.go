@@ -25,6 +25,9 @@ func NewService(repo Repository) Service {
 func (s *service) CreateExercise(ctx context.Context, createExerciseDto *CreateExerciseDto) (*Exercise, error) {
 	v := viewer(ctx)
 	createExerciseDto.Name = strings.TrimSpace(createExerciseDto.Name)
+	if createExerciseDto.Muscle != nil {
+		createExerciseDto.TargetMuscleGroup = string(groupOf[*createExerciseDto.Muscle])
+	}
 	if err := s.checkName(ctx, createExerciseDto.Name, 0, v); err != nil {
 		return nil, err
 	}
@@ -124,6 +127,11 @@ func (s *service) UpdateExercise(ctx context.Context, id int, updateExerciseDto 
 		}
 	}
 
+	if updateExerciseDto.Muscle != nil {
+		group := string(groupOf[*updateExerciseDto.Muscle])
+		updateExerciseDto.TargetMuscleGroup = &group
+	}
+
 	exercise, err := s.repo.Update(ctx, id, updateExerciseDto)
 	if err != nil {
 		return nil, err
@@ -159,6 +167,26 @@ func (s *service) SetPreference(ctx context.Context, id int, preference Preferen
 		change = &UpdateExerciseDto{Timed: value}
 	}
 	if _, err := s.repo.Update(ctx, id, change); err != nil {
+		return nil, err
+	}
+	return s.GetExerciseById(ctx, id)
+}
+
+// SetMuscle saves the muscle an exercise counts for, under the rules of
+// SetPreference: the viewer's own choice on a catalog exercise, a change to
+// the exercise on their own.
+func (s *service) SetMuscle(ctx context.Context, id int, muscle string) (*Exercise, error) {
+	current, err := s.GetExerciseById(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if current.OwnerId == nil {
+		err = s.repo.SetPreference(ctx, viewer(ctx).UserID, id, PreferenceMuscle, &muscle)
+	} else {
+		_, err = s.UpdateExercise(ctx, id, &UpdateExerciseDto{Muscle: &muscle})
+	}
+	if err != nil {
 		return nil, err
 	}
 	return s.GetExerciseById(ctx, id)

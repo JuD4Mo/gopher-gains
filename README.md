@@ -182,6 +182,7 @@ Base path: `/api/v1`. Routes marked with **A** require the `admin` role.
 | `PUT` | `/exercise/unilateral/{id}` | Body `{"unilateral": bool}`. On a catalog exercise it saves the caller's own choice, for them only; on their own exercise it changes the exercise |
 | `DELETE` | `/exercise/unilateral/{id}` | Drops the caller's own choice for a catalog exercise: back to the catalog's value |
 | `PUT` | `/exercise/timed/{id}` | Body `{"timed": bool}`: log the exercise in seconds. Same rules as `unilateral` |
+| `PUT` | `/exercise/muscle/{id}` | Body `{"muscle": "quads"}`: the muscle the exercise counts for. Same rules as `unilateral` |
 
 Exercises come in the language of `Accept-Language` (`es` or English). A translated one also carries `originalName`, its English name. The catalog is stored in English; the Spanish lives in `exercise_translation`, keyed by the English name, so it finds the catalog wherever it was loaded from.
 
@@ -201,6 +202,8 @@ WHERE owner_id IS NULL
   AND lower(name) IN ('back lever', 'bodyweight incline side plank', 'front lever', 'handstand',
     'isometric chest squeeze', 'l-sit on floor', 'power point plank', 'weighted front plank');
 ```
+
+`muscle` is the one the exercise works most, as the caller sees it, and what weekly volume is counted by: `chest`, `lats`, `upper back`, `traps`, `lower back`, `delts`, `biceps`, `triceps`, `forearms`, `quads`, `hamstrings`, `glutes`, `calves`, `adductors` or `abs`. `muscleGroup` follows it when an exercise is created or updated with a `muscle`. It is `null` on a member's own exercise that only has a group. Migration 014 corrects the catalog descriptions that name the wrong target and takes the muscle from them; after loading the catalog into a new database, run that part of the file again (it says which).
 
 Each set carries its own `unit`, `reps` (the default) or `seconds`: what its `repetitions` count. It is fixed when the set is made. The 1RM leaves out sets in seconds.
 
